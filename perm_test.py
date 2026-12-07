@@ -1,7 +1,7 @@
 """Permission boundaries. The question is not what the menu shows —
 it is what happens when someone types the URL directly."""
 import os
-os.environ["DATABASE_URL"] = "postgresql://postgres@/stitch?host=/tmp&port=5433"
+os.environ.setdefault("DATABASE_URL", "postgresql://postgres@/stitch?host=/tmp&port=5433")
 os.environ["APP_PASSWORD"] = "ownerpass"
 os.environ["SESSION_SECRET"] = "abcdefghijklmnopqrstuvwxyz0123456789"
 os.environ.setdefault("SUPABASE_URL", "https://x.supabase.co")

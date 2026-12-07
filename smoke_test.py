@@ -1,7 +1,7 @@
 """End-to-end smoke test against a real Postgres. No mocks for the DB."""
 import os
 
-os.environ["DATABASE_URL"] = "postgresql://postgres@/stitch?host=/tmp&port=5433"
+os.environ.setdefault("DATABASE_URL", "postgresql://postgres@/stitch?host=/tmp&port=5433")
 os.environ["APP_PASSWORD"] = "test123"
 os.environ["SESSION_SECRET"] = "x" * 40
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
