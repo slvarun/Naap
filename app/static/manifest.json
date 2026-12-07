@@ -1,0 +1,8 @@
+{
+  "name": "Banarasi Threads Orders",
+  "short_name": "Orders",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8fc",
+  "theme_color": "#5b3b8c"
+}

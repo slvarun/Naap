@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% block body %}
+
+{% if counts.overdue or counts.due_soon %}
+<div class="banner{% if counts.overdue %} bad{% endif %}">
+  {% if counts.overdue %}<b>{{ counts.overdue }} overdue</b>{% endif %}
+  {% if counts.overdue and counts.due_soon %} · {% endif %}
+  {% if counts.due_soon %}{{ counts.due_soon }} due in the next 2 days{% endif %}
+</div>
+{% endif %}
+
+{% if away %}
+<div class="card away">
+  <h2>Away from the shop</h2>
+  <ul class="log">
+  {% for a in away %}
+    <li><b>{{ a.order_no }}</b> {{ a.garments }} — with {{ a.with_whom or 'someone' }},
+      {{ a.days_out }} day(s){% if a.days_out > 7 %} <span class="tag warn">chase this</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if not orders %}
+  <p class="empty">No live orders. <a href="/new">Take one</a>.</p>
+{% endif %}
+
+<ul class="orders">
+{% for o in orders %}
+  <li class="order {% if o.overdue %}overdue{% elif o.due_soon %}soon{% endif %}{% if o.status=='done' %} ready{% endif %}">
+    <a href="/orders/{{ o.id }}">
+      <div class="row1">
+        <span class="no">{{ o.order_no }}</span>
+        <span class="who">{{ o.customer_name }}</span>
+        <span class="when">
+          {% if o.overdue %}{{ -o.days_left }}d late
+          {% elif o.days_left == 0 %}today
+          {% elif o.days_left == 1 %}tomorrow
+          {% else %}{{ o.days_left }}d{% endif %}
+        </span>
+      </div>
+      <div class="row2">
+        <span class="items">{{ o.garments }}</span>
+        {% if o.status == 'done' %}<span class="tag ready">ready</span>{% endif %}
+        {% if o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
+        {% if o.off_site %}<span class="tag warn">away</span>{% endif %}
+        {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} to return</span>{% endif %}
+      </div>
+    </a>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}

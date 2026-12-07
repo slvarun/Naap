@@ -1,0 +1,133 @@
+/* Mobile first. Big tap targets, high contrast, readable in a shop in daylight. */
+:root{
+  /* Purple is the brand. Status colours stay red / amber / green on purpose:
+     if "overdue" is also purple it stops reading as urgent at a glance. */
+  --ink:#1d1726; --dim:#6b6480; --line:#e7e1f0; --bg:#faf8fc; --card:#fff;
+  --brand:#5b3b8c; --brand-dark:#4a2f73; --brand-soft:#efe9f8; --brand-ink:#4a2f73;
+  --bad:#b3261e;  --badbg:#fdecea;
+  --soon:#8a5a00; --soonbg:#fff6e0;
+  --ok:#1b5e20;   --okbg:#e7f3e8;
+  --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+     padding-bottom:40px;-webkit-text-size-adjust:100%}
+
+header{position:sticky;top:0;z-index:5;color:#fff;
+       background:linear-gradient(180deg,var(--brand) 0%,var(--brand-dark) 100%);
+       box-shadow:0 1px 0 rgba(0,0,0,.12);
+       display:flex;align-items:center;gap:12px;padding:12px 14px;
+       padding-top:max(12px,env(safe-area-inset-top))}
+.brand{color:#fff;text-decoration:none;font-weight:700;font-size:18px;flex:1}
+header nav{display:flex;gap:14px}
+header nav a{color:#fff;text-decoration:none;font-size:15px;opacity:.92;padding:4px 2px}
+
+main{padding:12px 12px 0;max-width:620px;margin:0 auto}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+      padding:14px;margin-bottom:12px}
+h1{font-size:20px;margin:0 0 10px}
+h2{font-size:15px;margin:0 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+
+label{display:block;margin:0 0 12px;font-size:14px;color:var(--dim)}
+input,select,button,textarea{font:inherit}
+input[type=text],input:not([type]),input[type=password],input[type=date],input[type=file],select,textarea{
+  display:block;width:100%;margin-top:5px;padding:12px;border:1px solid var(--line);
+  border-radius:10px;background:#fff;color:var(--ink);min-height:48px}
+input:focus,select:focus{outline:2px solid var(--brand);outline-offset:1px}
+button{width:100%;min-height:50px;margin-top:6px;padding:13px;border:0;border-radius:10px;
+       background:var(--brand);color:#fff;font-weight:650;font-size:16px}
+button.secondary{background:var(--brand-soft);color:var(--brand-ink)}
+button.small{width:auto;min-height:38px;padding:8px 14px;font-size:14px;margin:0}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 14px}
+legend{font-size:13px;color:var(--dim);padding:0 6px;text-transform:uppercase;letter-spacing:.04em}
+.hint{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.err{background:var(--badbg);color:var(--bad);padding:10px;border-radius:8px;font-size:14px}
+.pair{display:flex;gap:8px}.pair input{margin-top:0}
+.inline{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.inline input{margin-top:0}.inline button{width:auto;padding:13px 18px;margin:0}
+
+.banner{background:var(--soonbg);color:var(--soon);border-radius:8px;padding:10px 12px;
+        font-size:14px;margin:0 0 12px}
+.banner.bad{background:var(--badbg);color:var(--bad)}
+.empty{color:var(--dim);text-align:center;padding:28px 0}
+
+ul.orders{list-style:none;margin:0;padding:0}
+.order{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);
+       border-radius:var(--r);margin-bottom:9px;padding:12px}
+.order a{text-decoration:none;color:inherit;display:block}
+.order.overdue{border-left-color:var(--bad);background:var(--badbg)}
+.order.soon{border-left-color:var(--soon);background:var(--soonbg)}
+.order.ready{border-left-color:var(--ok)}
+.row1{display:flex;align-items:baseline;gap:9px}
+.no{font-weight:700;font-variant-numeric:tabular-nums}
+.who{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row2{display:flex;align-items:center;gap:7px;margin-top:5px;flex-wrap:wrap}
+.items{flex:1;font-size:14px;color:var(--dim);min-width:0}
+.tag{font-size:12px;background:var(--brand-soft);color:var(--brand-ink);padding:3px 8px;border-radius:20px;white-space:nowrap}
+.tag.ready{background:var(--okbg);color:var(--ok)}
+.tag.warn{background:var(--badbg);color:var(--bad)}
+
+.ohead{display:flex;align-items:center;gap:10px}
+.ohead h1{flex:1;margin:0}
+.state{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--brand-soft);color:var(--brand-ink);white-space:nowrap}
+.state.done{background:var(--okbg);color:var(--ok)}
+.state.collected{background:#e9eef7;color:#33415c}
+.big{font-size:17px;margin:0 0 10px}
+.meta{font-size:14px;color:var(--dim);margin:2px 0 8px}
+.known{background:var(--okbg);color:var(--ok);padding:9px 11px;border-radius:8px;font-size:14px}
+.link{color:var(--brand);font-weight:600;text-decoration:none}
+
+.taps{display:flex;gap:8px}
+.taps form{flex:1;margin:0}
+.tap{background:var(--brand-soft);color:var(--brand-ink);font-size:14px;min-height:46px;padding:10px 4px;margin:0}
+.tap.on{background:var(--brand);color:#fff;opacity:1}
+
+ul.things{list-style:none;margin:0;padding:0}
+ul.things li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+ul.things li:last-child{border-bottom:0}
+ul.things li.done{opacity:.5}
+ul.things li span{flex:1;font-size:15px}
+ul.things img{width:52px;height:52px;object-fit:cover;border-radius:8px;display:block}
+ul.things form{margin:0;width:auto}
+
+.slips{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.slips figure{margin:0;flex:0 0 46%;min-width:150px}
+.slips img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+.slips figcaption{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.35}
+
+ul.log{list-style:none;margin:0;padding:0;font-size:14px;color:var(--dim)}
+ul.log li{padding:7px 0;border-bottom:1px solid var(--line)}
+ul.log li:last-child{border-bottom:0}
+ul.log a{color:var(--brand);font-weight:600;text-decoration:none}
+
+.draft{background:var(--brand-soft);border-radius:10px;padding:13px;white-space:pre-wrap;
+       font:15px/1.5 inherit;margin:0 0 12px}
+.wa{display:block;text-align:center;background:#1b7f5a;color:#fff;text-decoration:none;
+    padding:14px;border-radius:10px;font-weight:650;margin-bottom:8px}
+
+.received{display:flex;gap:8px;margin-bottom:9px}
+.received input{margin-top:0}
+.received input[type=file]{flex:0 0 42%}
+
+/* role bar, so nobody is confused about whose screen they are looking at */
+.whobar{background:var(--brand-soft);color:var(--brand-ink);font-size:13px;
+        padding:7px 14px;text-align:center}
+.banner.ok{background:var(--okbg);color:var(--ok)}
+.order.cutdone{opacity:.55}
+.slipstrip{display:flex;gap:10px;align-items:flex-start;margin:10px 0 8px}
+.slipstrip img{width:92px;height:92px;object-fit:cover;border-radius:8px;
+               border:1px solid var(--line);display:block}
+.slipmeta{font-size:13px;color:var(--dim);line-height:1.4}
+.stale{font-size:12px;color:var(--soon);background:var(--soonbg);
+       padding:5px 8px;border-radius:6px;margin-top:6px}
+.nomeas{font-size:13px;color:var(--bad);background:var(--badbg);
+        padding:8px 10px;border-radius:6px;margin:8px 0}
+.order form{margin-top:8px}
+.order .inline{margin-top:8px}
+.order .inline select{margin-top:0}
+.card.away{border-left:4px solid var(--soon);background:var(--soonbg)}
+.card.away h2{color:var(--soon)}
+.card.away .log li{border-bottom-color:rgba(138,90,0,.2);color:var(--soon)}

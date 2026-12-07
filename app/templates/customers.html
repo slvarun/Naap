@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block body %}
+<form class="card" method="get" action="/customers">
+  <h1>Find a customer</h1>
+  <input name="q" value="{{ q }}" placeholder="Name or phone" autofocus autocomplete="off">
+  <button>Search</button>
+</form>
+{% if q and not rows %}<p class="empty">Nobody found for "{{ q }}".</p>{% endif %}
+<ul class="orders">
+{% for c in rows %}
+  <li class="order"><a href="/customers/{{ c.id }}">
+    <div class="row1"><span class="who">{{ c.name }}</span><span class="when">{{ c.orders }} orders</span></div>
+    <div class="row2"><span class="items">{{ c.phone }}</span></div>
+  </a></li>
+{% endfor %}
+</ul>
+{% endblock %}

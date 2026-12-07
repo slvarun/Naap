@@ -1,0 +1,108 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">
+  <div class="ohead">
+    <h1>{{ o.order_no }}</h1>
+    <span class="state {{ o.status }}">{{ o.status.replace('_',' ') }}</span>
+  </div>
+  <p class="who"><a href="/customers/{{ o.customer_id }}">{{ o.customer_name }}</a> · {{ o.customer_phone }}</p>
+  <p class="items">{{ o.garments }}</p>
+  <p class="meta">Ready by {{ o.promised_date.strftime('%a %d %b') }}
+    {% if o.with_whom %} · with {{ o.with_whom }}{% endif %}</p>
+
+  {% if stale_measurement %}
+  <p class="banner">Measurements last taken {{ slips[0].taken_on.strftime('%b %Y') }} — worth re-checking.</p>
+  {% endif %}
+
+  {% if pending_returns and o.status == 'done' %}
+  <p class="banner bad">{{ pending_returns|length }} item(s) to give back before this is collected.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Status</h2>
+  <div class="taps">
+    {% for s, label in [('not_done','Not done'),('done','Done'),('collected','Collected')] %}
+    <form method="post" action="/orders/{{ o.id }}/status">
+      <input type="hidden" name="status" value="{{ s }}">
+      <button class="tap {% if o.status == s %}on{% endif %}" {% if o.status == s %}disabled{% endif %}>{{ label }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  <form method="post" action="/orders/{{ o.id }}/with" class="inline">
+    <input name="with_whom" value="{{ o.with_whom or '' }}" list="tailors" placeholder="With whom">
+    <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+    <button>Set</button>
+  </form>
+  {% if o.status == 'done' %}
+  <p><a class="link" href="/orders/{{ o.id }}/message">Message the customer →</a></p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Money</h2>
+  <p class="big">{% if o.total_amount %}₹{{ '{:,.0f}'.format(o.total_amount) }} total ·
+    ₹{{ '{:,.0f}'.format(o.advance_paid) }} paid ·
+    <b>₹{{ '{:,.0f}'.format(o.balance) }} due</b>{% else %}Amount not set{% endif %}</p>
+  <form method="post" action="/orders/{{ o.id }}/payment">
+    <div class="pair">
+      <input name="total_amount" inputmode="decimal" placeholder="Total">
+      <input name="advance_paid" inputmode="decimal" placeholder="Paid so far">
+    </div>
+    <select name="payment">
+      {% for p, label in [('unpaid','Unpaid'),('part_paid','Part paid'),('settled','Settled')] %}
+      <option value="{{ p }}" {% if o.payment == p %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button>Update</button>
+  </form>
+  <p class="hint">Collected does not mean paid. Nothing is ever sent to the customer about money.</p>
+</div>
+
+{% if items %}
+<div class="card">
+  <h2>Theirs, with us</h2>
+  <ul class="things">
+  {% for r in items %}
+    <li class="{% if r.returned_at %}done{% endif %}">
+      {% if item_urls[r.id] %}<a href="{{ item_urls[r.id] }}"><img src="{{ item_urls[r.id] }}" alt=""></a>{% endif %}
+      <span>{{ r.kind }}</span>
+      {% if r.to_return and not r.returned_at %}
+        <form method="post" action="/orders/{{ o.id }}/return/{{ r.id }}">
+          <button class="small">Given back</button>
+        </form>
+      {% elif r.returned_at %}<span class="tag">returned</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if slips %}
+<div class="card">
+  <h2>Measurements</h2>
+  <div class="slips">
+  {% for s in slips %}
+    {% if slip_urls[s.id] %}
+    <figure>
+      <a href="{{ slip_urls[s.id] }}"><img src="{{ slip_urls[s.id] }}" alt="measurement slip"></a>
+      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}{% if s.note %} · {{ s.note }}{% endif %}</figcaption>
+    </figure>
+    {% endif %}
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if log %}
+<div class="card">
+  <h2>History</h2>
+  <ul class="log">
+  {% for l in log %}
+    <li>{{ l.at.strftime('%d %b, %-I:%M %p') }} —
+      {{ (l.from_status or 'new').replace('_',' ') }} → {{ l.to_status.replace('_',' ') }}
+      {% if l.with_whom %} ({{ l.with_whom }}){% endif %}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

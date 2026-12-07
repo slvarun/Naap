@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">
+  <h1>Send to {{ o.customer_name }}</h1>
+  <p class="hint">You send this, not the app. Read the balance before you tap.</p>
+  <pre class="draft">{{ text }}</pre>
+  {% if already_sent %}
+  <p class="banner">Already sent {{ already_sent.strftime('%d %b, %-I:%M %p') }}.</p>
+  {% endif %}
+  <a class="wa" href="{{ wa }}" target="_blank" rel="noopener">Open WhatsApp</a>
+  <form method="post" action="/orders/{{ o.id }}/message/sent">
+    <button class="secondary">I've sent it</button>
+  </form>
+  <p><a class="link" href="/orders/{{ o.id }}">← Back to the order</a></p>
+</div>
+{% endblock %}

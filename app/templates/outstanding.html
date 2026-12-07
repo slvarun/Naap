@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">
+  <h1>Money owed</h1>
+  {% if rows %}<p class="big">₹{{ '{:,.0f}'.format(total) }} across {{ rows|length }} order(s)</p>{% endif %}
+  <p class="hint">Oldest first. Age is what matters, not the amount. Nothing here is ever sent to a customer automatically.</p>
+</div>
+{% if not rows %}<p class="empty">Nothing outstanding.</p>{% endif %}
+<ul class="orders">
+{% for r in rows %}
+  <li class="order {% if r.days_since_promised > 60 %}overdue{% elif r.days_since_promised > 21 %}soon{% endif %}">
+    <div class="row1">
+      <span class="no">{{ r.order_no }}</span>
+      <span class="who">{{ r.customer_name }}</span>
+      <span class="when">₹{{ '{:,.0f}'.format(r.amount_due) }}</span>
+    </div>
+    <div class="row2">
+      <span class="items">{{ r.customer_phone }}</span>
+      <span class="tag{% if r.days_since_promised > 60 %} warn{% endif %}">
+        {{ r.days_since_promised }} days
+      </span>
+      <span class="tag">{{ r.status.replace('_',' ') }}</span>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}

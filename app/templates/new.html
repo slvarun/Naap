@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% block body %}
+<form method="post" action="/new" enctype="multipart/form-data" class="card">
+  <h1>New order</h1>
+
+  {% if customer %}
+    <input type="hidden" name="customer_id" value="{{ customer.id }}">
+    <p class="known">For <b>{{ customer.name }}</b> · {{ customer.phone }}</p>
+    <input type="hidden" name="name" value="{{ customer.name }}">
+    <input type="hidden" name="phone" value="{{ customer.phone }}">
+  {% else %}
+    <label>Name<input name="name" required autocomplete="off"></label>
+    <label>Phone<input name="phone" inputmode="numeric" required autocomplete="off"></label>
+  {% endif %}
+
+  <label>What's being made
+    <input name="garments" placeholder="2 blouses, 1 lehenga lining" required autocomplete="off">
+  </label>
+
+  <label>Ready by
+    <input type="date" name="promised_date" value="{{ default_date }}" required>
+  </label>
+
+  <label>Fabric
+    <select name="fabric">
+      <option value="customer">Customer brought it</option>
+      <option value="shop">We supplied it</option>
+      <option value="both">Both</option>
+    </select>
+  </label>
+
+  <label>With whom <span class="hint">optional</span>
+    <input name="with_whom" list="tailors" autocomplete="off">
+    <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+  </label>
+
+  <fieldset>
+    <legend>Measurement slip</legend>
+    <p class="hint">Write it on paper as usual, then photograph the slip. Keep the whole slip flat and in frame.</p>
+    <input type="file" name="slip" accept="image/*" capture="environment">
+    <label>Measured from
+      <select name="measurement_source">
+        <option value="customer">The customer</option>
+        <option value="sample_garment">A garment they brought</option>
+        <option value="on_file">Already on file</option>
+      </select>
+    </label>
+    <input name="measurement_note" placeholder="e.g. from sample blouse" autocomplete="off">
+  </fieldset>
+
+  <fieldset>
+    <legend>What they left with us</legend>
+    <p class="hint">Photograph anything of theirs that stays here. A reference garment can't be replaced if it goes missing.</p>
+    {% for i in range(3) %}
+    <div class="received">
+      <input name="received_kinds" placeholder="{{ ['fabric','reference garment','dupatta / falls'][i] }}" autocomplete="off">
+      <input type="file" name="received_photos" accept="image/*" capture="environment">
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset>
+    <legend>Money</legend>
+    <label>Total <span class="hint">leave blank if not decided</span>
+      <input name="total_amount" inputmode="decimal" autocomplete="off">
+    </label>
+    <label>Advance taken
+      <input name="advance_paid" inputmode="decimal" value="0" autocomplete="off">
+    </label>
+  </fieldset>
+
+  <button type="submit">Save order</button>
+</form>
+{% endblock %}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5b3b8c">
+<title>{% block title %}Orders{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="manifest" href="/static/manifest.json">
+</head>
+<body>
+<header>
+  <a class="brand" href="/">{% block brand %}Orders{% endblock %}</a>
+  <nav>
+  {% if who and who.role == 'owner' %}
+    <a href="/new">+ New</a><a href="/cutting">Cutting</a>
+    <a href="/customers">Search</a><a href="/outstanding">Money</a><a href="/staff">People</a>
+  {% elif who and who.role == 'cutting_master' %}
+    <a href="/cutting">To cut</a><a href="/logout">Exit</a>
+  {% elif who %}
+    <a href="/logout">Exit</a>
+  {% endif %}
+  </nav>
+</header>
+{% if who and who.role != 'owner' %}
+<div class="whobar">{{ who.name }} · {{ who.role.replace('_',' ') }}</div>
+{% endif %}
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>

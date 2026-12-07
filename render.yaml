@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: stitchtrack
+    runtime: python
+    plan: starter          # NOT free — free instances sleep and cold-start in 30-50s
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: intake
+      - key: APP_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SHOP_NAME
+        value: Banarasi Threads
+      - key: SHOP_CLOSING_TIME
+        value: 8pm

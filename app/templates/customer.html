@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">
+  <h1>{{ c.name }}</h1>
+  <p class="meta">{{ c.phone }}{% if c.notes %} · {{ c.notes }}{% endif %}</p>
+  {% if stale_measurement %}
+  <p class="banner">Measurements last taken {{ slips[0].taken_on.strftime('%b %Y') }} — worth re-checking.</p>
+  {% endif %}
+  <a class="wa" href="/new?customer_id={{ c.id }}">New order for {{ c.name.split()[0] }}</a>
+</div>
+
+<div class="card">
+  <h2>Measurement slips</h2>
+  {% if not slips %}<p class="hint">None yet. Photograph the register page or a fresh slip.</p>{% endif %}
+  <div class="slips">
+  {% for s in slips %}
+    {% if urls[s.id] %}
+    <figure>
+      <a href="{{ urls[s.id] }}"><img src="{{ urls[s.id] }}" alt="measurement slip"></a>
+      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}<br>{{ s.source.replace('_',' ') }}{% if s.note %} · {{ s.note }}{% endif %}</figcaption>
+    </figure>
+    {% endif %}
+  {% endfor %}
+  </div>
+  <form method="post" action="/customers/{{ c.id }}/slip" enctype="multipart/form-data">
+    <input type="file" name="slip" accept="image/*" capture="environment" required>
+    <select name="source">
+      <option value="customer">Measured on the customer</option>
+      <option value="sample_garment">From a garment they brought</option>
+      <option value="on_file">Copied from the register</option>
+    </select>
+    <input name="note" placeholder="Note, e.g. from sample blouse" autocomplete="off">
+    <button>Add slip</button>
+  </form>
+  <p class="hint">A new slip never replaces an old one. Both are kept, both dated.</p>
+</div>
+
+{% if orders %}
+<div class="card">
+  <h2>Past orders</h2>
+  <ul class="log">
+  {% for o in orders %}
+    <li><a href="/orders/{{ o.id }}">{{ o.order_no }}</a> ·
+      {{ o.garments }} · {{ o.promised_date.strftime('%d %b %Y') }} ·
+      {{ o.status.replace('_',' ') }}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

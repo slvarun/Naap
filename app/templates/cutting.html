@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% block brand %}To cut{% endblock %}{% block body %}
+
+{% if uncut %}<div class="banner">{{ uncut }} waiting to be cut</div>
+{% else %}<div class="banner ok">Nothing waiting. All cut.</div>{% endif %}
+
+<ul class="orders">
+{% for r in rows %}
+  <li class="order {% if r.overdue and not r.is_cut %}overdue{% elif r.is_cut %}cutdone{% endif %}">
+    <div class="row1">
+      <span class="no">{{ r.order_no }}</span>
+      <span class="who">{{ r.customer_first_name }}</span>
+      <span class="when">
+        {% if r.overdue %}{{ -r.days_left }}d late
+        {% elif r.days_left == 0 %}today
+        {% elif r.days_left == 1 %}tomorrow
+        {% else %}{{ r.days_left }}d{% endif %}
+      </span>
+    </div>
+    <div class="row2"><span class="items">{{ r.garments }}</span>
+      {% if r.is_cut %}<span class="tag ready">cut</span>{% endif %}
+      {% if r.off_site %}<span class="tag warn">away from shop</span>{% endif %}
+    </div>
+
+    {% if not r.is_cut %}
+      {% set s = slips.get(r.id) %}
+      {% if s and s.url %}
+        <div class="slipstrip">
+          <a href="{{ s.url }}"><img src="{{ s.url }}" alt="measurement slip"></a>
+          <div>
+            <div class="slipmeta">{{ s.taken_on.strftime('%d %b %Y') }}{% if s.note %}<br>{{ s.note }}{% endif %}</div>
+            {% if s.stale %}<div class="stale">Over a year old — check before cutting</div>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="nomeas">No measurement slip on file. Ask before cutting.</p>
+      {% endif %}
+
+      <form method="post" action="/orders/{{ r.id }}/assign" class="inline">
+        <select name="assigned_to">
+          <option value="">Not assigned</option>
+          {% for w in staff %}
+          <option value="{{ w.id }}" {% if r.assigned_to == w.id %}selected{% endif %}>{{ w.name }}</option>
+          {% endfor %}
+        </select>
+        <button class="small secondary">Assign</button>
+      </form>
+      <form method="post" action="/orders/{{ r.id }}/cut">
+        <button class="small">Mark cut</button>
+      </form>
+    {% endif %}
+
+    <form method="post" action="/orders/{{ r.id }}/offsite">
+      <input type="hidden" name="off" value="{% if r.off_site %}0{% else %}1{% endif %}">
+      <button class="small secondary">
+        {% if r.off_site %}Back at the shop{% else %}Taking it with me{% endif %}
+      </button>
+    </form>
+  </li>
+{% endfor %}
+</ul>
+{% if not rows %}<p class="empty">No live orders.</p>{% endif %}
+{% endblock %}
