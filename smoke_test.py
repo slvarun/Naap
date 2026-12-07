@@ -7,6 +7,17 @@ os.environ["SESSION_SECRET"] = "x" * 40
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
 os.environ.setdefault("SUPABASE_SERVICE_KEY", "dummy")
 
+# Tests create and modify orders. Refuse to run against anything that is not a
+# local database — pointing this at Supabase would write junk into real data.
+_dsn = os.environ["DATABASE_URL"]
+if not any(h in _dsn for h in ("localhost", "127.0.0.1", "/tmp", "host=/")) \
+        and os.environ.get("I_KNOW_THIS_IS_NOT_LOCAL") != "yes":
+    raise SystemExit(
+        "Refusing to run: DATABASE_URL does not look local.\n"
+        "These tests write orders. Never run them against Supabase."
+    )
+
+
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
 from app.main import app
