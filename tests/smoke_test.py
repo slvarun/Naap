@@ -1,38 +1,18 @@
-"""End-to-end smoke test against a real Postgres. No mocks for the DB."""
-import os
+"""End-to-end smoke test against a real Postgres. No mocks for the DB.
 
-os.environ.setdefault("DATABASE_URL", "postgresql://postgres@/stitch?host=/tmp&port=5433")
-os.environ["APP_PASSWORD"] = "test123"
-os.environ["SESSION_SECRET"] = "x" * 40
-os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
-os.environ.setdefault("SUPABASE_SERVICE_KEY", "dummy")
+    python -m tests.smoke_test
 
-# Tests create and modify orders. Refuse to run against anything that is not a
-# local database — pointing this at Supabase would write junk into real data.
-_dsn = os.environ["DATABASE_URL"]
-if not any(h in _dsn for h in ("localhost", "127.0.0.1", "/tmp", "host=/")) \
-        and os.environ.get("I_KNOW_THIS_IS_NOT_LOCAL") != "yes":
-    raise SystemExit(
-        "Refusing to run: DATABASE_URL does not look local.\n"
-        "These tests write orders. Never run them against Supabase."
-    )
+Starts from an empty test database every run (see tests/common.py).
+"""
+from tests.common import Checks, prepare
 
+prepare(app_password="test123", session_secret="x" * 40)
 
-from datetime import date, timedelta
-from fastapi.testclient import TestClient
-from app.main import app
+from datetime import date, timedelta  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app  # noqa: E402
 
-ok = fail = 0
-
-
-def check(label, cond, detail=""):
-    global ok, fail
-    if cond:
-        ok += 1
-        print(f"  PASS  {label}")
-    else:
-        fail += 1
-        print(f"  FAIL  {label} {detail}")
+check = Checks()
 
 
 with TestClient(app, base_url="https://testserver") as c:
@@ -126,5 +106,4 @@ with TestClient(app, base_url="https://testserver") as c:
     check("healthz talks to the database", j.get("db") == "ok")
     check("healthz also reports storage", "storage" in j)
 
-print(f"\n{ok} passed, {fail} failed")
-raise SystemExit(1 if fail else 0)
+check.finish()

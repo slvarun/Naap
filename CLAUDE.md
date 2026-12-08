@@ -6,20 +6,29 @@ brought in by customers.
 
 ## Run it
 
-```bash
-pip install -r requirements.txt
-cp .env.example .env          # fill in
-set -a && source .env && set +a
-uvicorn app.main:app --reload
+Full steps are in README.md ("Local development"). In short (Windows):
+
+```powershell
+docker compose up -d --wait                       # Postgres 16, localhost:5433
+.venv\Scripts\python -m scripts.migrate           # dev db "naap"
+.venv\Scripts\python -m scripts.seed --reset      # sample shop, PINs 1111-4444
+.venv\Scripts\python -m uvicorn app.main:app --reload --env-file .env
 ```
 
 Tests need a real Postgres and will REFUSE to run against anything that is not
-localhost. They create and modify orders — never point them at Supabase.
+localhost, or to empty any database not named `*_test`. They reset `naap_test`
+from scratch every run. Never point them at Supabase.
 
-```bash
-PYTHONPATH=. python3 smoke_test.py   # 30 functional
-PYTHONPATH=. python3 perm_test.py    # 37 permission
+```powershell
+.venv\Scripts\python -m tests.smoke_test    # 30 functional
+.venv\Scripts\python -m tests.perm_test     # 37 permission
+.venv\Scripts\python -m tests.guard_test    # 11 local-db guard
 ```
+
+Code layout: `app/routes/` has one module per area; a new route goes in the
+module for its area and is registered in `app/routes/__init__.py`.
+Timestamps shown to a person go through the `clock` template filter (IST):
+asyncpg returns `timestamptz` in UTC, and `strftime('%-I')` crashes on Windows.
 
 ## Decisions — do not reopen these without being asked
 

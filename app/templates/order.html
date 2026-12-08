@@ -98,7 +98,7 @@
   <h2>History</h2>
   <ul class="log">
   {% for l in log %}
-    <li>{{ l.at.strftime('%d %b, %-I:%M %p') }} —
+    <li>{{ l.at | clock }} —
       {{ (l.from_status or 'new').replace('_',' ') }} → {{ l.to_status.replace('_',' ') }}
       {% if l.with_whom %} ({{ l.with_whom }}){% endif %}</li>
   {% endfor %}

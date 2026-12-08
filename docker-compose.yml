@@ -1,0 +1,26 @@
+# Local development database only. Production is Supabase (ap-south-1).
+#
+#   docker compose up -d
+#
+# Port 5433 on the host, so it does not fight a Postgres you may already run
+# on 5432. Both the dev database (naap) and the test database (naap_test)
+# live in this one server; scripts/migrate.py creates them.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: naap
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - naap_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d naap"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  naap_pg:

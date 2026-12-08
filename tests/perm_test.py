@@ -1,46 +1,73 @@
 """Permission boundaries. The question is not what the menu shows —
-it is what happens when someone types the URL directly."""
-import os
-os.environ.setdefault("DATABASE_URL", "postgresql://postgres@/stitch?host=/tmp&port=5433")
-os.environ["APP_PASSWORD"] = "ownerpass"
-os.environ["SESSION_SECRET"] = "abcdefghijklmnopqrstuvwxyz0123456789"
-os.environ.setdefault("SUPABASE_URL", "https://x.supabase.co")
-os.environ.setdefault("SUPABASE_SERVICE_KEY", "dummy")
+it is what happens when someone types the URL directly.
 
-# Tests create and modify orders. Refuse to run against anything that is not a
-# local database — pointing this at Supabase would write junk into real data.
-_dsn = os.environ["DATABASE_URL"]
-if not any(h in _dsn for h in ("localhost", "127.0.0.1", "/tmp", "host=/")) \
-        and os.environ.get("I_KNOW_THIS_IS_NOT_LOCAL") != "yes":
-    raise SystemExit(
-        "Refusing to run: DATABASE_URL does not look local.\n"
-        "These tests write orders. Never run them against Supabase."
-    )
+    python -m tests.perm_test
+
+Starts from an empty test database and puts in exactly the people and
+orders below, so every check is about known data.
+"""
+from datetime import date, timedelta
+from decimal import Decimal
+
+from tests.common import Checks, prepare, query
+
+STAFF = [  # name, role, PIN
+    ("Amma", "owner", "1111"),
+    ("Suresh", "cutting_master", "2222"),
+    ("Padma", "worker", "3333"),
+    ("Razia", "worker", "4444"),
+]
+CUSTOMERS = [  # full name, phone, garments, assigned to, total
+    ("Priya Reddy", "9876543210", "2 blouses", "Padma", "650"),
+    ("Mrs Rao", "9848012345", "saree falls and pico", "Razia", "300"),
+    ("Sunitha Varma", "9848067890", "lehenga", None, "4200"),
+]
 
 
-from fastapi.testclient import TestClient
-from app.main import app
-import asyncio, asyncpg
+async def shop(conn):
+    from app.auth import hash_pin  # after prepare() has set SESSION_SECRET
+    ids = {}
+    for name, role, pin in STAFF:
+        ids[name] = await conn.fetchval(
+            "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, $3) returning id",
+            name, role, hash_pin(pin),
+        )
+    for i, (cname, phone, garments, who, total) in enumerate(CUSTOMERS):
+        cid = await conn.fetchval(
+            "insert into customers (name, phone) values ($1, $2) returning id", cname, phone
+        )
+        await conn.execute(
+            """insert into orders (order_no, customer_id, garments, promised_date,
+                                   advance_paid, total_amount, assigned_to, with_whom)
+               values (next_order_no(), $1, $2, $3, $4, $5, $6, $7)""",
+            cid, garments, date.today() + timedelta(days=3 + i), Decimal("100"),
+            Decimal(total), ids.get(who), who,
+        )
 
-ok = fail = 0
-def check(label, cond, detail=""):
-    global ok, fail
-    if cond: ok += 1; print(f"  PASS  {label}")
-    else: fail += 1; print(f"  FAIL  {label} {detail}")
 
-async def get_ids():
-    c = await asyncpg.connect(os.environ["DATABASE_URL"])
-    o = await c.fetchrow("select id, order_no from orders where status='not_done' limit 1")
-    await c.close()
-    return str(o["id"]), o["order_no"]
-OID, ONO = asyncio.run(get_ids())
+prepare(app_password="ownerpass", session_secret="abcdefghijklmnopqrstuvwxyz0123456789",
+        fixture=shop)
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app  # noqa: E402
+
+check = Checks()
+
+OID = str(query("select id from orders where status='not_done' order by order_no limit 1"))
+ONO = query("select order_no from orders where id = $1::uuid", OID)
+MINE = str(query("""select o.id from orders o join staff s on s.id=o.assigned_to
+                    where lower(s.name)='padma' and o.status='not_done' limit 1"""))
+THEIRS = str(query("""select o.id from orders o join staff s on s.id=o.assigned_to
+                      where lower(s.name)='razia' and o.status='not_done' limit 1"""))
+
 
 def login(c, name, pin):
     return c.post("/login", data={"name": name, "pin": pin}, follow_redirects=False)
 
+
 OWNER_ONLY = ["/customers?q=a", "/outstanding", "/new", "/staff", f"/orders/{OID}",
               f"/orders/{OID}/message"]
-CUTTER_OK  = ["/cutting"]
+CUTTER_OK = ["/cutting"]
 
 with TestClient(app, base_url="https://testserver") as c:
     print("\nlanding page per role")
@@ -70,7 +97,7 @@ with TestClient(app, base_url="https://testserver") as c:
 
     print("\nwhat a worker actually sees")
     r = c.get("/mine")
-    check("worker sees their own work", r.status_code == 200)
+    check("worker sees their own work", r.status_code == 200 and "2 blouses" in r.text)
     check("no customer name on the worker screen",
           "Priya" not in r.text and "Mrs Rao" not in r.text and "Sunitha" not in r.text)
     check("no phone number", "98480" not in r.text and "9876543210" not in r.text)
@@ -94,15 +121,6 @@ with TestClient(app, base_url="https://testserver") as c:
 
     print("\nworker moving status — only their own, never collected")
     c.get("/logout"); login(c, "Padma", "3333")
-    import asyncio as _a, asyncpg as _pg
-    async def _ids():
-        cc = await _pg.connect(os.environ["DATABASE_URL"])
-        mine = await cc.fetchval("""select o.id from orders o join staff s on s.id=o.assigned_to
-                                     where lower(s.name)='padma' and o.status='not_done' limit 1""")
-        theirs = await cc.fetchval("""select o.id from orders o join staff s on s.id=o.assigned_to
-                                       where lower(s.name)='razia' and o.status='not_done' limit 1""")
-        await cc.close(); return str(mine), str(theirs)
-    MINE, THEIRS = _a.run(_ids())
 
     r = c.post(f"/orders/{MINE}/status", data={"status": "done"}, follow_redirects=False)
     check("worker can finish their own order", r.headers.get("location") == "/mine")
@@ -111,12 +129,8 @@ with TestClient(app, base_url="https://testserver") as c:
 
     r = c.post(f"/orders/{THEIRS}/status", data={"status": "done"}, follow_redirects=False)
     check("worker cannot touch someone else's order", r.headers.get("location") == "/mine")
-    import asyncio as _a2
-    async def _chk():
-        cc = await _pg.connect(os.environ["DATABASE_URL"])
-        v = await cc.fetchval("select status::text from orders where id=$1", THEIRS)
-        await cc.close(); return v
-    check("and it really did not change", _a2.run(_chk()) == "not_done")
+    check("and it really did not change",
+          query("select status::text from orders where id=$1::uuid", THEIRS) == "not_done")
 
     r = c.post(f"/orders/{MINE}/status", data={"status": "collected"}, follow_redirects=False)
     check("worker cannot mark collected", r.headers.get("location") == "/mine")
@@ -139,5 +153,4 @@ with TestClient(app, base_url="https://testserver") as c:
     r = c.post("/login", data={"name": "", "pin": "ownerpass"}, follow_redirects=False)
     check("owner master password still works", r.status_code == 303)
 
-print(f"\n{ok} passed, {fail} failed")
-raise SystemExit(1 if fail else 0)
+check.finish()
