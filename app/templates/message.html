@@ -1,15 +1,16 @@
-{% extends "base.html" %}{% block body %}
-<div class="card">
-  <h1>Send to {{ o.customer_name }}</h1>
-  <p class="hint">You send this, not the app. Read the balance before you tap.</p>
+{% extends "base.html" %}{% block title %}Message {{ o.customer_name }}{% endblock %}{% block body %}
+<section>
+  <h1>Message {{ o.customer_name }}</h1>
+  <p class="sub">{{ o.customer_phone }}, order <span class="no">{{ o.order_no }}</span></p>
+  <p class="note">You send this, not the app. Read the balance before you tap.</p>
   <pre class="draft">{{ text }}</pre>
   {% if already_sent %}
-  <p class="banner">Already sent {{ already_sent | clock }}.</p>
+  <p class="alert">You marked this as sent on {{ already_sent | clock }}.</p>
   {% endif %}
-  <a class="wa" href="{{ wa }}" target="_blank" rel="noopener">Open WhatsApp</a>
+  <a class="btn wa" href="{{ wa }}" target="_blank" rel="noopener">Open in WhatsApp</a>
   <form method="post" action="/orders/{{ o.id }}/message/sent">
-    <button class="secondary">I've sent it</button>
+    <button class="quiet">I've sent it</button>
   </form>
-  <p><a class="link" href="/orders/{{ o.id }}">← Back to the order</a></p>
-</div>
+  <p style="margin-top:18px"><a class="go" href="/orders/{{ o.id }}">Back to order {{ o.order_no }}</a></p>
+</section>
 {% endblock %}

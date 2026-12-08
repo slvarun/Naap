@@ -1,15 +1,15 @@
-{% extends "base.html" %}{% block body %}
-<form method="post" action="/login" class="card">
-  <h1>Sign in</h1>
-  {% if bad %}<p class="err">That name and PIN don't match.</p>{% endif %}
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}{% block header %}{% endblock %}{% block body %}
+<form method="post" action="/login" class="signin">
+  <h1 class="shop">{{ shop_name }}</h1>
+  {% if bad %}<p class="err">That name and PIN don't match. Check the name, then try the PIN again.</p>{% endif %}
   <label>Who are you?
     <select name="name">
-      <option value="">— owner —</option>
-      {% for n in names %}<option value="{{ n.name }}">{{ n.name }} ({{ n.role.replace('_',' ') }})</option>{% endfor %}
+      <option value="">The owner</option>
+      {% for n in names %}<option value="{{ n.name }}">{{ n.name }}, {{ n.role.replace('_',' ') }}</option>{% endfor %}
     </select>
   </label>
-  <label>PIN<input type="password" name="pin" inputmode="numeric" autofocus required></label>
-  <button type="submit">Open</button>
-  <p class="hint">Workers and the cutting master use a 4-digit PIN. The owner's password also works from here.</p>
+  <label>PIN or owner's password<input type="password" name="pin" inputmode="numeric" autofocus required></label>
+  <button type="submit">Sign in</button>
+  <p class="note" style="margin-top:14px">Workers and the cutting master use a 4-digit PIN.</p>
 </form>
 {% endblock %}

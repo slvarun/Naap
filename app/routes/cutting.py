@@ -28,16 +28,20 @@ async def cutting(request: Request):
     for r in rows:
         if r["is_cut"]:
             continue
+        # The slip taken with this order; for a repeat order measured "on
+        # file", the customer's latest, marked as from the file.
         latest = await db.fetchrow(
-            """select photo_key, taken_on, note from measurement_slips
-               where customer_id = $1 order by taken_on desc limit 1""",
-            r["customer_id"],
+            """select photo_key, taken_on, note, order_id = $2 as own
+               from measurement_slips where customer_id = $1
+               order by (order_id = $2) is true desc, taken_on desc, created_at desc limit 1""",
+            r["customer_id"], r["id"],
         )
         if latest:
             slips[r["id"]] = {
                 "url": await storage.signed_url(latest["photo_key"]),
                 "taken_on": latest["taken_on"],
                 "note": latest["note"],
+                "from_file": not latest["own"],
                 "stale": (date.today() - latest["taken_on"]).days > 365,
             }
     staff = await db.fetch(

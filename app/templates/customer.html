@@ -1,49 +1,55 @@
-{% extends "base.html" %}{% block body %}
-<div class="card">
+{% extends "base.html" %}{% from "_photo.html" import photo %}{% block title %}{{ c.name }}{% endblock %}{% block body %}
+<section>
   <h1>{{ c.name }}</h1>
-  <p class="meta">{{ c.phone }}{% if c.notes %} · {{ c.notes }}{% endif %}</p>
+  <p class="phone">{{ c.phone }}</p>
+  {% if c.notes %}<p class="note">{{ c.notes }}</p>{% endif %}
   {% if stale_measurement %}
-  <p class="banner">Measurements last taken {{ slips[0].taken_on.strftime('%b %Y') }} — worth re-checking.</p>
+  <p class="alert">Measurements were last taken in {{ slips[0].taken_on.strftime('%B %Y') }}. Take them again.</p>
   {% endif %}
-  <a class="wa" href="/new?customer_id={{ c.id }}">New order for {{ c.name.split()[0] }}</a>
-</div>
+  <a class="btn" href="/new?customer_id={{ c.id }}">New order for {{ c.name.split()[0] }}</a>
+</section>
 
-<div class="card">
+<section class="panel">
   <h2>Measurement slips</h2>
-  {% if not slips %}<p class="hint">None yet. Photograph the register page or a fresh slip.</p>{% endif %}
+  {% if not slips %}<p class="note">None yet. Photograph the register page or a fresh slip.</p>{% endif %}
   <div class="slips">
   {% for s in slips %}
     {% if urls[s.id] %}
     <figure>
-      <a href="{{ urls[s.id] }}"><img src="{{ urls[s.id] }}" alt="measurement slip"></a>
-      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}<br>{{ s.source.replace('_',' ') }}{% if s.note %} · {{ s.note }}{% endif %}</figcaption>
+      <a href="{{ urls[s.id] }}"><img src="{{ urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
+      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}{% if s.order_no %}, {{ s.order_no }}{% endif %}<br>{{ s.source.replace('_',' ') }}{% if s.note %}<br>{{ s.note }}{% endif %}</figcaption>
     </figure>
     {% endif %}
   {% endfor %}
   </div>
   <form method="post" action="/customers/{{ c.id }}/slip" enctype="multipart/form-data">
-    <input type="file" name="slip" accept="image/*" capture="environment" required>
-    <select name="source">
-      <option value="customer">Measured on the customer</option>
-      <option value="sample_garment">From a garment they brought</option>
-      <option value="on_file">Copied from the register</option>
-    </select>
-    <input name="note" placeholder="Note, e.g. from sample blouse" autocomplete="off">
+    {{ photo("slip", required=true) }}
+    <label>Measured from
+      <select name="source">
+        <option value="customer">The customer</option>
+        <option value="sample_garment">A garment they brought</option>
+        <option value="on_file">The register</option>
+      </select>
+    </label>
+    <label>Note <span class="opt">optional</span>
+      <input name="note" placeholder="e.g. from sample blouse" autocomplete="off"></label>
     <button>Add slip</button>
   </form>
-  <p class="hint">A new slip never replaces an old one. Both are kept, both dated.</p>
-</div>
+  <p class="note">A new slip never replaces an old one. Both are kept, both dated.</p>
+</section>
 
 {% if orders %}
-<div class="card">
-  <h2>Past orders</h2>
-  <ul class="log">
+<section>
+  <h2>Orders</h2>
+  <ul class="list">
   {% for o in orders %}
-    <li><a href="/orders/{{ o.id }}">{{ o.order_no }}</a> ·
-      {{ o.garments }} · {{ o.promised_date.strftime('%d %b %Y') }} ·
-      {{ o.status.replace('_',' ') }}</li>
+    <li class="row"><a href="/orders/{{ o.id }}">
+      <div class="line1"><span class="no">{{ o.order_no }}</span><span class="who" style="font-weight:400">{{ o.garments }}</span>
+        <span class="when">{{ o.status.replace('_',' ') }}</span></div>
+      <div class="line2"><span class="what">Ready by {{ o.promised_date.strftime('%d %b %Y') }}</span></div>
+    </a></li>
   {% endfor %}
   </ul>
-</div>
+</section>
 {% endif %}
 {% endblock %}

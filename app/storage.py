@@ -75,6 +75,21 @@ async def signed_url(key: str, seconds: int = 3600) -> str | None:
         return BASE + "/storage/v1" + r.json()["signedURL"]
 
 
+async def delete(keys: list[str]) -> bool:
+    """Remove objects for good. Best effort: the database rows are already
+    gone, so a failure only leaves an unreachable file behind."""
+    keys = [k for k in keys if k]
+    if not keys:
+        return True
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.request("DELETE", f"{BASE}/storage/v1/object/{BUCKET}",
+                                     json={"prefixes": keys}, headers=auth_headers())
+        return r.status_code < 400
+    except Exception:
+        return False
+
+
 async def check() -> tuple[bool, str]:
     """Used by /healthz so a broken key shows up before she loses a photo."""
     if not BASE or not KEY:

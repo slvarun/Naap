@@ -1,42 +1,59 @@
-{% extends "base.html" %}{% block body %}
-<form method="post" action="/new" enctype="multipart/form-data" class="card">
-  <h1>New order</h1>
-
-  {% if customer %}
-    <input type="hidden" name="customer_id" value="{{ customer.id }}">
-    <p class="known">For <b>{{ customer.name }}</b> · {{ customer.phone }}</p>
-    <input type="hidden" name="name" value="{{ customer.name }}">
-    <input type="hidden" name="phone" value="{{ customer.phone }}">
-  {% else %}
-    <label>Name<input name="name" required autocomplete="off"></label>
-    <label>Phone<input name="phone" inputmode="numeric" required autocomplete="off"></label>
-  {% endif %}
-
-  <label>What's being made
-    <input name="garments" placeholder="2 blouses, 1 lehenga lining" required autocomplete="off">
-  </label>
-
-  <label>Ready by
-    <input type="date" name="promised_date" value="{{ default_date }}" required>
-  </label>
-
-  <label>Fabric
-    <select name="fabric">
-      <option value="customer">Customer brought it</option>
-      <option value="shop">We supplied it</option>
-      <option value="both">Both</option>
-    </select>
-  </label>
-
-  <label>With whom <span class="hint">optional</span>
-    <input name="with_whom" list="tailors" autocomplete="off">
-    <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
-  </label>
+{% extends "base.html" %}{% from "_photo.html" import photo %}{% block title %}New order{% endblock %}{% block body %}
+<form method="post" action="/new" enctype="multipart/form-data" data-draft>
+  <input type="hidden" name="intake_token" value="{{ intake_token }}">
+  <h1 style="margin-bottom:18px">New order</h1>
+  <div class="draft-note" data-draft-note hidden></div>
 
   <fieldset>
+    <legend>Customer</legend>
+    {% if customer %}
+      <input type="hidden" name="customer_id" value="{{ customer.id }}">
+      <p class="known">For <b>{{ customer.name }}</b>, {{ customer.phone }}</p>
+      <input type="hidden" name="name" value="{{ customer.name }}">
+      <input type="hidden" name="phone" value="{{ customer.phone }}">
+    {% else %}
+    {#- Typing the number shows who already has it. Picking one sets
+        customer_id; customer_label only lets a restored draft redraw the card. -#}
+    <div data-suggest>
+      <input type="hidden" name="customer_id" value="">
+      <input type="hidden" name="customer_label" value="">
+      <div class="chosen" data-chosen hidden></div>
+      <div data-typed>
+        <label>Phone<input name="phone" type="tel" inputmode="tel" required autocomplete="off"></label>
+        <div class="suggest" data-list hidden></div>
+        <label>Name<input name="name" required autocomplete="off"></label>
+      </div>
+    </div>
+    {% endif %}
+  </fieldset>
+
+  <fieldset>
+    <legend>The work</legend>
+    <label>What's being made
+      <input name="garments" placeholder="2 blouses, 1 lehenga lining" required autocomplete="off">
+    </label>
+    <label>Ready by
+      <input type="date" name="promised_date" value="{{ default_date }}" required>
+    </label>
+    <div class="two">
+      <label>Fabric
+        <select name="fabric">
+          <option value="customer">Customer's</option>
+          <option value="shop">Ours</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
+      <label>With <span class="opt">optional</span>
+        <input name="with_whom" list="tailors" autocomplete="off">
+        <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset class="panel">
     <legend>Measurement slip</legend>
-    <p class="hint">Write it on paper as usual, then photograph the slip. Keep the whole slip flat and in frame.</p>
-    <input type="file" name="slip" accept="image/*" capture="environment">
+    <p class="note">Write it on paper as usual, then photograph the whole slip, flat and in frame.</p>
+    {{ photo("slip") }}
     <label>Measured from
       <select name="measurement_source">
         <option value="customer">The customer</option>
@@ -44,30 +61,32 @@
         <option value="on_file">Already on file</option>
       </select>
     </label>
-    <input name="measurement_note" placeholder="e.g. from sample blouse" autocomplete="off">
+    <label>Note <span class="opt">optional</span>
+      <input name="measurement_note" placeholder="e.g. from sample blouse" autocomplete="off"></label>
   </fieldset>
 
-  <fieldset>
+  <fieldset class="panel">
     <legend>What they left with us</legend>
-    <p class="hint">Photograph anything of theirs that stays here. A reference garment can't be replaced if it goes missing.</p>
+    <p class="note">Photograph anything of theirs that stays here. A reference garment can't be replaced if it goes missing.</p>
     {% for i in range(3) %}
     <div class="received">
-      <input name="received_kinds" placeholder="{{ ['fabric','reference garment','dupatta / falls'][i] }}" autocomplete="off">
-      <input type="file" name="received_photos" accept="image/*" capture="environment">
+      <input name="received_kinds" placeholder="{{ ['Fabric','Reference garment','Dupatta or falls'][i] }}" aria-label="Item {{ i + 1 }}" autocomplete="off">
+      {{ photo("received_photos") }}
     </div>
     {% endfor %}
   </fieldset>
 
   <fieldset>
     <legend>Money</legend>
-    <label>Total <span class="hint">leave blank if not decided</span>
-      <input name="total_amount" inputmode="decimal" autocomplete="off">
-    </label>
-    <label>Advance taken
-      <input name="advance_paid" inputmode="decimal" value="0" autocomplete="off">
-    </label>
+    <div class="two">
+      <label>Total <span class="opt">if decided</span>
+        <input name="total_amount" inputmode="decimal" autocomplete="off"></label>
+      <label>Advance taken
+        <input name="advance_paid" inputmode="decimal" value="0" autocomplete="off"></label>
+    </div>
   </fieldset>
 
   <button type="submit">Save order</button>
 </form>
 {% endblock %}
+{% block scripts %}<script src="/static/suggest.js" defer></script>{% endblock %}

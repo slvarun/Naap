@@ -37,7 +37,7 @@ def prepare(app_password: str, session_secret: str, fixture=None) -> str:
         raise SystemExit(
             f"Refusing to run: the tests wipe the database, and {db_name(dsn)!r} "
             "is not named *_test.\nUnset DATABASE_URL to use the default "
-            f"({urlsplit(TEST_DSN).path.lstrip('/')} on localhost:5433)."
+            f"({urlsplit(TEST_DSN).path.lstrip('/')} on localhost:5432)."
         )
 
     asyncio.run(_reset(dsn, fixture))

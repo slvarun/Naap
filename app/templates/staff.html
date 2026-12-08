@@ -1,45 +1,50 @@
-{% extends "base.html" %}{% block body %}
-<div class="card">
+{% extends "base.html" %}{% block title %}People{% endblock %}{% block body %}
+<section style="margin-bottom:20px">
   <h1>People</h1>
-  <p class="hint">Workers see only their own assigned work — no customer names, no phone numbers, no money. The cutting master also sees measurement slips and first names.</p>
-</div>
+  <p class="note">Workers see only their own work: no customer names, no phone numbers, no money. The cutting master also sees measurement slips and first names.</p>
+</section>
 
+<section>
 {% for r in rows %}
-<div class="card">
-  <div class="ohead">
-    <h2 style="flex:1;text-transform:none;font-size:17px;color:var(--ink)">{{ r.name }}</h2>
+<div class="person">
+  <div class="line1">
+    <h2>{{ r.name }}</h2>
     <span class="state">{{ r.role.replace('_',' ') }}</span>
   </div>
-  {% if r.no_pin %}<p class="banner">No PIN set — they can't sign in yet.</p>{% endif %}
-  <p class="meta">{{ r.live }} live order(s) assigned</p>
-  <form method="post" action="/staff">
+  {% if r.no_pin %}<p class="alert" style="margin:8px 0">No PIN yet, so they can't sign in.</p>{% endif %}
+  <p class="note" style="margin:2px 0 10px">{{ r.live }} unfinished order{{ '' if r.live == 1 else 's' }} assigned</p>
+  <form method="post" action="/staff" id="save-{{ r.id }}">
     <input type="hidden" name="staff_id" value="{{ r.id }}">
-    <div class="pair">
-      <select name="role">
+    <div class="two">
+      <select name="role" aria-label="Role for {{ r.name }}">
         {% for v, l in [('worker','Worker'),('cutting_master','Cutting master'),('owner','Owner')] %}
         <option value="{{ v }}" {% if r.role == v %}selected{% endif %}>{{ l }}</option>
         {% endfor %}
       </select>
-      <input name="pin" inputmode="numeric" placeholder="New PIN">
+      <input name="pin" inputmode="numeric" placeholder="New PIN" aria-label="New PIN for {{ r.name }}">
     </div>
-    <button class="small">Save</button>
   </form>
-  <form method="post" action="/staff/{{ r.id }}/remove">
-    <button class="small secondary">Remove</button>
-  </form>
+  <form method="post" action="/staff/{{ r.id }}/remove" id="remove-{{ r.id }}"></form>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button class="small" form="save-{{ r.id }}">Save {{ r.name.split()[0] }}</button>
+    <button class="small quiet" form="remove-{{ r.id }}">Remove</button>
+  </div>
 </div>
 {% endfor %}
+</section>
 
-<form method="post" action="/staff" class="card">
+<form method="post" action="/staff" class="panel">
   <h2>Add someone</h2>
   <label>Name<input name="name" required autocomplete="off"></label>
-  <label>Role
-    <select name="role">
-      <option value="worker">Worker</option>
-      <option value="cutting_master">Cutting master</option>
-    </select>
-  </label>
-  <label>PIN<input name="pin" inputmode="numeric" placeholder="4 digits"></label>
-  <button>Add</button>
+  <div class="two">
+    <label>Role
+      <select name="role">
+        <option value="worker">Worker</option>
+        <option value="cutting_master">Cutting master</option>
+      </select>
+    </label>
+    <label>PIN<input name="pin" inputmode="numeric" placeholder="4 digits"></label>
+  </div>
+  <button>Add person</button>
 </form>
 {% endblock %}

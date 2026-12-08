@@ -1,24 +1,34 @@
-{% extends "base.html" %}{% block body %}
-<div class="card">
+{% extends "base.html" %}{% block title %}Money owed{% endblock %}{% block body %}
+<section style="margin-bottom:18px">
   <h1>Money owed</h1>
-  {% if rows %}<p class="big">₹{{ '{:,.0f}'.format(total) }} across {{ rows|length }} order(s)</p>{% endif %}
-  <p class="hint">Oldest first. Age is what matters, not the amount. Nothing here is ever sent to a customer automatically.</p>
-</div>
-{% if not rows %}<p class="empty">Nothing outstanding.</p>{% endif %}
-<ul class="orders">
+  {% if rows %}
+  <p class="sub"><b style="color:var(--ink);font-size:22px">{{ total|rupees }}</b>
+    across {{ rows|length }} order{{ '' if rows|length == 1 else 's' }}</p>
+  {% endif %}
+  <p class="note">Longest-waiting first: how long it has been matters more than how much. Nothing here is ever sent to a customer.</p>
+</section>
+{% if not rows %}<p class="empty">Nobody owes anything.</p>{% endif %}
+<ul class="list">
 {% for r in rows %}
-  <li class="order {% if r.days_since_promised > 60 %}overdue{% elif r.days_since_promised > 21 %}soon{% endif %}">
-    <div class="row1">
-      <span class="no">{{ r.order_no }}</span>
-      <span class="who">{{ r.customer_name }}</span>
-      <span class="when">₹{{ '{:,.0f}'.format(r.amount_due) }}</span>
-    </div>
-    <div class="row2">
-      <span class="items">{{ r.customer_phone }}</span>
-      <span class="tag{% if r.days_since_promised > 60 %} warn{% endif %}">
-        {{ r.days_since_promised }} days
-      </span>
-      <span class="tag">{{ r.status.replace('_',' ') }}</span>
+  {% set d = r.days_since_promised %}
+  <li class="row {% if d > 60 %}late{% elif d > 21 %}soon{% endif %}">
+    <div class="in">
+      <div class="line1">
+        <span class="no">{{ r.order_no }}</span>
+        <span class="who">{{ r.customer_name }}</span>
+        <span class="when num" style="color:var(--ink);font-weight:650">{{ r.amount_due|rupees }}</span>
+      </div>
+      <div class="line2">
+        <span class="what num">{{ r.customer_phone }}</span>
+        <span class="tags">
+          <span class="tag{% if d > 60 %} warn{% elif d > 21 %} soon{% endif %}">
+            {%- if d > 0 %}due {{ d }} day{{ '' if d == 1 else 's' }} ago
+            {%- elif d == 0 %}due today
+            {%- else %}due in {{ -d }} day{{ '' if d == -1 else 's' }}{% endif -%}
+          </span>
+          <span class="tag{% if r.status == 'collected' %} soon{% endif %}">{{ 'collected, not paid' if r.status == 'collected' else r.status.replace('_',' ') }}</span>
+        </span>
+      </div>
     </div>
   </li>
 {% endfor %}

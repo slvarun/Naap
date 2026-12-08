@@ -1,0 +1,160 @@
+{% extends "base.html" %}{% from "_photo.html" import photo %}{% block title %}Edit {{ o.order_no }}{% endblock %}{% block body %}
+<form method="post" action="/orders/{{ o.id }}/edit" enctype="multipart/form-data">
+  <div class="ohead">
+    <h1 class="no">{{ o.order_no }}</h1>
+    <span class="state {{ o.status }}">{{ o.status.replace('_',' ') }}</span>
+  </div>
+  <p class="note" style="margin:4px 0 18px">Change anything below, then Save changes. Every change is written in the order's History.</p>
+
+  {% if problem %}<p class="err">
+    {%- if problem == 'garments' %}Say what's being made: that box can't be empty.
+    {%- elif problem == 'date' %}One of the dates didn't read right. Pick it again from the calendar.
+    {%- elif problem == 'customer' %}The customer needs a name and a 10-digit phone number.
+    {%- else %}Something didn't save. Check the fields and try again.{% endif %}</p>{% endif %}
+
+  {#- Three ways, one chosen. Shown and hidden with :has(), no script needed. -#}
+  <fieldset>
+    <legend>Customer</legend>
+    <div class="choice">
+      <label class="radio"><input type="radio" name="customer_action" value="keep" checked>
+        <span>Keep <b>{{ o.customer_name }}</b>, {{ o.customer_phone }}</span></label>
+    </div>
+    <div class="choice">
+      <label class="radio"><input type="radio" name="customer_action" value="fix">
+        <span>Fix their name or phone</span></label>
+      <div class="reveal">
+        <label>Name<input name="fix_name" value="{{ o.customer_name }}" autocomplete="off"></label>
+        <label>Phone<input name="fix_phone" type="tel" inputmode="tel" value="{{ o.customer_phone }}" autocomplete="off"></label>
+        {% if o.other_orders %}<p class="note">This changes it on their {{ o.other_orders }} other order{{ '' if o.other_orders == 1 else 's' }} too.</p>{% endif %}
+      </div>
+    </div>
+    <div class="choice">
+      <label class="radio"><input type="radio" name="customer_action" value="switch">
+        <span>This order is for a different customer</span></label>
+      <div class="reveal">
+        <div data-suggest>
+          <input type="hidden" name="customer_id" value="">
+          <input type="hidden" name="customer_label" value="">
+          <div class="chosen" data-chosen hidden></div>
+          <div data-typed>
+            <label>Phone<input name="phone" type="tel" inputmode="tel" autocomplete="off"></label>
+            <div class="suggest" data-list hidden></div>
+            <label>Name<input name="name" autocomplete="off"></label>
+            <p class="note">Pick them from the list if they're already a customer. Otherwise a new customer is made with this name and number.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>The work</legend>
+    <label>What's being made
+      <input name="garments" value="{{ o.garments }}" required autocomplete="off"></label>
+    <div class="two">
+      <label>Ready by<input type="date" name="promised_date" value="{{ o.promised_date.isoformat() }}" required></label>
+      <label>Trial <span class="opt">optional</span>
+        <input type="date" name="trial_date" value="{{ o.trial_date.isoformat() if o.trial_date else '' }}"></label>
+    </div>
+    <div class="two">
+      <label>Fabric
+        <select name="fabric">
+          {% for v, l in fabric.items() %}<option value="{{ v }}"{% if o.fabric == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>With <span class="opt">optional</span>
+        <input name="with_whom" value="{{ o.with_whom or '' }}" list="tailors" autocomplete="off">
+        <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Money</legend>
+    <div class="two">
+      <label>Total <span class="opt">blank if not decided</span>
+        <input name="total_amount" inputmode="decimal" value="{{ '%.0f'|format(o.total_amount) if o.total_amount is not none else '' }}" autocomplete="off"></label>
+      <label>Paid so far
+        <input name="advance_paid" inputmode="decimal" value="{{ '%.0f'|format(o.advance_paid) }}" autocomplete="off"></label>
+    </div>
+    <label>Payment
+      <select name="payment">
+        {% for v, l in payment.items() %}<option value="{{ v }}"{% if o.payment == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>What they left with us</legend>
+    {% for r in items %}
+    <div class="thing">
+      <div class="thing-top">
+        {% if urls[r.id] %}<a href="{{ urls[r.id] }}"><img class="thumb" src="{{ urls[r.id] }}" alt="{{ r.kind }}"></a>
+        {% else %}<span class="thumb none">No photo</span>{% endif %}
+        <label class="grow">What it is<input name="kind_{{ r.id }}" value="{{ r.kind }}" autocomplete="off"></label>
+      </div>
+      <p class="sub">{{ 'Replace the photo' if r.photo_key else 'Add a photo' }}</p>
+      {{ photo("photo_" ~ r.id) }}
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="returned_{{ r.id }}"{% if r.returned_at %} checked{% endif %}> Given back</label>
+        <label class="check danger"><input type="checkbox" name="remove_{{ r.id }}"> Remove from this order</label>
+      </div>
+    </div>
+    {% endfor %}
+    <p class="sub">{{ 'Add more' if items else 'Nothing recorded yet. Add what they left' }}</p>
+    {% for i in range(2) %}
+    <div class="received">
+      <input name="received_kinds" placeholder="{{ ['Fabric','Reference garment'][i] }}" aria-label="New item {{ i + 1 }}" autocomplete="off">
+      {{ photo("received_photos") }}
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>Measurement slip</legend>
+    {% if slips %}
+    <p class="note">Taken with this order. Removing one deletes it from {{ o.customer_name.split()[0] }}'s file too.</p>
+    {% for s in slips %}
+    <div class="thing">
+      <div class="thing-top">
+        {% if urls[s.id] %}<a href="{{ urls[s.id] }}"><img class="thumb" src="{{ urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
+        {% else %}<span class="thumb none">Photo unavailable</span>{% endif %}
+        <div class="grow">
+          <b>{{ s.taken_on.strftime('%d %b %Y') }}</b>{% if loop.first and slips|length > 1 %}, latest{% endif %}
+          <p class="note" style="margin:2px 0 0">From {{ {'customer':'the customer','sample_garment':'a garment they brought','on_file':'the file'}[s.source] }}{% if s.note %}. {{ s.note }}{% endif %}</p>
+        </div>
+      </div>
+      <div class="checks">
+        <label class="check danger"><input type="checkbox" name="remove_slip_{{ s.id }}"> Remove this slip (wrong or unreadable photo)</label>
+      </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="note">No slip was taken with this order.</p>
+    {% endif %}
+    <p class="sub">Add a new slip</p>
+    {{ photo("slip") }}
+    <div class="two">
+      <label>Measured from
+        <select name="measurement_source">
+          <option value="customer">The customer</option>
+          <option value="sample_garment">A garment they brought</option>
+          <option value="on_file">Already on file</option>
+        </select>
+      </label>
+      <label>Note <span class="opt">optional</span><input name="measurement_note" autocomplete="off"></label>
+    </div>
+  </fieldset>
+
+  <button type="submit">Save changes</button>
+  <a class="btn quiet" href="/orders/{{ o.id }}" style="margin-top:10px">Cancel</a>
+  <p class="note" style="margin-top:14px">Status (not done, done, collected) is changed on the order page, so a ready message is never skipped.</p>
+</form>
+
+<section class="danger-zone">
+  <h2>Delete this order</h2>
+  <p class="note">For an order taken by mistake or entered twice. You'll see what goes with it before anything is deleted.</p>
+  <a class="btn quiet danger" href="/orders/{{ o.id }}/delete">Delete {{ o.order_no }}…</a>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/suggest.js" defer></script>{% endblock %}

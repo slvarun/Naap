@@ -3,28 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#5b3b8c">
-<title>{% block title %}Orders{% endblock %}</title>
+<meta name="theme-color" content="#4b2a7b">
+<title>{% block title %}{{ shop_name }}{% endblock %}</title>
+<link rel="preload" href="/static/fonts/anek-telugu-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="manifest" href="/static/manifest.json">
 </head>
 <body>
-<header>
-  <a class="brand" href="/">{% block brand %}Orders{% endblock %}</a>
-  <nav>
-  {% if who and who.role == 'owner' %}
-    <a href="/new">+ New</a><a href="/cutting">Cutting</a>
-    <a href="/customers">Search</a><a href="/outstanding">Money</a><a href="/staff">People</a>
-  {% elif who and who.role == 'cutting_master' %}
-    <a href="/cutting">To cut</a><a href="/logout">Exit</a>
-  {% elif who %}
-    <a href="/logout">Exit</a>
-  {% endif %}
+{#- Whoever is signed in, whether or not the route passed `who`. The menu is
+    convenience only: every route checks its own roles with require(). -#}
+{% set me = who or session_of(request) %}
+{% set here = request.url.path %}
+{% macro tab(href, label) -%}
+  <a href="{{ href }}"{% if here == href or (href != '/' and here.startswith(href)) %} aria-current="page"{% endif %}>{{ label }}</a>
+{%- endmacro %}
+{% block header %}
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="/">{% block brand %}{{ shop_name }}{% endblock %}</a>
+    {% if me and me.role == 'owner' %}
+      <a class="act solid" href="/new">New order</a>
+    {% elif me %}
+      <a class="act" href="/logout">Sign out</a>
+    {% endif %}
+  </div>
+  {% if me and me.role == 'owner' %}
+  <nav class="tabs" aria-label="Sections">
+    {{ tab('/', 'Board') }}{{ tab('/cutting', 'Cutting') }}{{ tab('/customers', 'Customers') }}
+    {{ tab('/outstanding', 'Money') }}{{ tab('/staff', 'People') }}{{ tab('/logout', 'Sign out') }}
   </nav>
+  {% endif %}
 </header>
-{% if who and who.role != 'owner' %}
-<div class="whobar">{{ who.name }} · {{ who.role.replace('_',' ') }}</div>
+{% if me and me.role != 'owner' %}
+<div class="whobar">Signed in as {{ me.name }}, {{ me.role.replace('_',' ') }}</div>
 {% endif %}
+{% endblock %}
 <main>{% block body %}{% endblock %}</main>
+<script src="/static/photo.js" defer></script>
+<script src="/static/forms.js" defer></script>
+{% if me and me.role == 'owner' %}<script src="/static/draft.js" defer></script>{% endif %}
+{% block scripts %}{% endblock %}
 </body>
 </html>

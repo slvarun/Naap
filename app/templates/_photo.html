@@ -1,0 +1,31 @@
+{#
+  One photo field, two ways in: the camera, or an existing picture.
+
+  It is ONE <input type=file>. The buttons only decide whether it opens with
+  capture (straight to the camera) or without (gallery / files). So the form
+  still posts exactly one file under `name`, as before, and rows that pair
+  photos with other fields by position (received_kinds / received_photos)
+  stay aligned. Without JavaScript the plain input is shown instead.
+#}
+{% macro photo(name, required=false) %}
+<div class="photo" data-photo>
+  <input type="file" name="{{ name }}" accept="image/*"{% if required %} required{% endif %}>
+  <div class="photo-btns">
+    <button type="button" class="photo-btn" data-mode="camera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.3l1.2-1.8A1.5 1.5 0 0 1 10.2 3.5h3.6a1.5 1.5 0 0 1 1.2.7L16.2 6h1.3A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+      Take photo
+    </button>
+    <button type="button" class="photo-btn" data-mode="file">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg>
+      Choose file
+    </button>
+  </div>
+  <div class="photo-chosen" hidden>
+    <img alt="">
+    <span class="photo-name"></span>
+    <button type="button" class="photo-clear" aria-label="Remove photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</div>
+{% endmacro %}

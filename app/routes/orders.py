@@ -1,7 +1,9 @@
 """One order: the detail page, and every change that can be made to it
 from the counter (status, tailor, payment, returning the customer's things)."""
+from datetime import date
+
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import db, storage
 from ..auth import ANY_ROLE, OWNER, OWNER_CUTTER, require
@@ -26,16 +28,24 @@ async def order_with_customer(oid: str):
 
 
 @router.get("/orders/{oid}", response_class=HTMLResponse)
-async def order_detail(request: Request, oid: str):
+async def order_detail(request: Request, oid: str, edited: int | None = None):
     require(request, *OWNER)
     o = await order_with_customer(oid)
     if not o:
         raise HTTPException(404, "No such order")
 
     items = await db.fetch("select * from received_items where order_id = $1 order by created_at", oid)
+    # Only the slips taken with this order (see 004). When it has none, the
+    # latest on the customer's file is named, not shown as if it were this order's.
     slips = await db.fetch(
-        """select * from measurement_slips where customer_id = $1
-           order by taken_on desc limit 5""",
+        """select * from measurement_slips where order_id = $1
+           order by taken_on desc, created_at desc""",
+        oid,
+    )
+    on_file = None if slips else await db.fetchrow(
+        """select s.taken_on, o.order_no from measurement_slips s
+           left join orders o on o.id = s.order_id
+           where s.customer_id = $1 order by s.taken_on desc, s.created_at desc limit 1""",
         o["customer_id"],
     )
     log = await db.fetch("select * from status_log where order_id = $1 order by at desc", oid)
@@ -52,9 +62,46 @@ async def order_detail(request: Request, oid: str):
             "item_urls": item_urls, "slip_urls": slip_urls,
             "tailors": await tailor_names(),
             "pending_returns": pending_returns,
-            "stale_measurement": stale(slips),
+            "on_file": on_file,
+            "stale_measurement": stale(slips or ([on_file] if on_file else [])),
+            # Computed here, never stored: how far past or before the promise.
+            "days_left": (o["promised_date"] - date.today()).days,
+            "edited": edited,
         },
     )
+
+
+@router.get("/orders/{oid}/photos")
+async def order_photos(request: Request, oid: str):
+    """Every picture taken for one board row's order: its measurement slip(s),
+    newest first, and everything they left with us. Never another order's. Fetched only when tapped, so the board
+    never downloads phone-sized photos just to show the list."""
+    require(request, *OWNER)
+    o = await db.fetchrow("select id, order_no, customer_id from orders where id = $1", oid)
+    if not o:
+        raise HTTPException(404, "No such order")
+    slips = await db.fetch(
+        """select photo_key, taken_on, note from measurement_slips
+           where order_id = $1 order by taken_on desc, created_at desc""",
+        oid,
+    )
+    items = await db.fetch(
+        """select kind, photo_key, returned_at from received_items
+           where order_id = $1 and photo_key is not null order by created_at""",
+        oid,
+    )
+    photos = []
+    for n, s in enumerate(slips):
+        label = f"Measurement slip, {s['taken_on']:%d %b %Y}"
+        if n == 0 and len(slips) > 1:
+            label += " (latest)"
+        if s["note"]:
+            label += f". {s['note']}"
+        photos.append({"label": label, "url": await storage.signed_url(s["photo_key"])})
+    for r in items:
+        label = r["kind"].capitalize() + (", given back" if r["returned_at"] else "")
+        photos.append({"label": label, "url": await storage.signed_url(r["photo_key"])})
+    return JSONResponse({"order_no": o["order_no"], "photos": photos})
 
 
 @router.post("/orders/{oid}/status")
@@ -77,7 +124,9 @@ async def set_status(request: Request, oid: str, status: str = Form(...)):
             "update orders set status = $2::order_status where id = $1", oid, status
         )
         await db.execute(
-            "update status_log set by_staff = $2 where order_id = $1 and by_staff is null",
+            # source <> 'edit': the owner's edits are hers, never stamped as a tailor's
+            "update status_log set by_staff = $2 where order_id = $1 and by_staff is null"
+            " and source <> 'edit'",
             oid, who["id"],
         )
         return RedirectResponse("/mine", status_code=303)

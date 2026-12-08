@@ -18,13 +18,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db
+from . import config, db
 from .routes import routers
 from .web import STATIC_DIR
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if config.LAN_TESTING:
+        print("WARNING: LAN_TESTING=1 - sign-in works over plain http on this "
+              "Wi-Fi. For testing on a phone only; never set it on Render.", flush=True)
     await db.connect()
     try:
         yield

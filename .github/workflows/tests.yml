@@ -1,0 +1,37 @@
+# The tests run here, on GitHub's machines, against a throwaway Postgres that
+# exists only for this job. Never against Supabase: the suites refuse any
+# non-local host, and wipe only a database named *_test.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/naap_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: guard (never touch a non-local database)
+        run: python -m tests.guard_test
+      - name: smoke (98 functional)
+        run: python -m tests.smoke_test
+      - name: permissions (57, by URL, per role)
+        run: python -m tests.perm_test

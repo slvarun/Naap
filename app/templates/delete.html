@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}Delete {{ o.order_no }}{% endblock %}{% block body %}
+<form method="post" action="/orders/{{ o.id }}/delete">
+  <h1>Delete {{ o.order_no }}?</h1>
+  <p style="margin:6px 0 16px"><b>{{ o.customer_name }}</b>, {{ o.garments }}. Ready by {{ o.promised_date.strftime('%d %b') }}.</p>
+
+  {% if with_us %}
+  <p class="alert late">Their things are still with you: {{ with_us | map(attribute='kind') | join(', ') }}.
+    Deleting the order deletes this record of them and their photos.</p>
+  {% endif %}
+  {% if o.advance_paid > 0 %}
+  <p class="alert late">{{ o.customer_name.split()[0] }} has paid {{ o.advance_paid | rupees }} on this order.
+    It will no longer appear anywhere, including the money list.</p>
+  {% endif %}
+
+  <p style="margin:0 0 6px">This can't be undone. Deleted for good:</p>
+  <ul class="lose">
+    <li>the order and its History</li>
+    {% if n_items %}<li>{{ n_items }} thing{{ '' if n_items == 1 else 's' }} recorded as left with you, and their photos</li>{% endif %}
+  </ul>
+  <p class="note" style="margin:0 0 18px">{{ o.customer_name }} stays a customer, with their measurement slips.</p>
+
+  {% if must_type %}
+  {% if wrong %}<p class="err">That wasn't {{ o.order_no }}. Nothing was deleted.</p>{% endif %}
+  <label>Type <b>{{ o.order_no }}</b> to confirm
+    <input name="confirm_no" autocomplete="off" autocapitalize="characters" required></label>
+  {% endif %}
+
+  <button class="danger solid" type="submit">Delete {{ o.order_no }}</button>
+  <a class="btn quiet" href="/orders/{{ o.id }}/edit" style="margin-top:10px">Keep it</a>
+</form>
+{% endblock %}

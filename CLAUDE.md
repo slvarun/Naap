@@ -6,27 +6,30 @@ brought in by customers.
 
 ## Run it
 
-Full steps are in README.md ("Local development"). In short (Windows):
+No local database and no containers, by the owner's choice. The local app
+runs against the LIVE Supabase database: every click is real data.
 
 ```powershell
-docker compose up -d --wait                       # Postgres 16, localhost:5433
-.venv\Scripts\python -m scripts.migrate           # dev db "naap"
-.venv\Scripts\python -m scripts.seed --reset      # sample shop, PINs 1111-4444
+.venv\Scripts\python scripts\check_env.py      # verify .env before anything else
 .venv\Scripts\python -m uvicorn app.main:app --reload --env-file .env
 ```
 
-Tests need a real Postgres and will REFUSE to run against anything that is not
-localhost, or to empty any database not named `*_test`. They reset `naap_test`
-from scratch every run. Never point them at Supabase.
-
-```powershell
-.venv\Scripts\python -m tests.smoke_test    # 30 functional
-.venv\Scripts\python -m tests.perm_test     # 37 permission
-.venv\Scripts\python -m tests.guard_test    # 11 local-db guard
-```
+Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
+throwaway Postgres. They REFUSE any non-local host and refuse to empty any
+database not named `*_test`. Never point them at Supabase. Suites:
+`tests.smoke_test` (98), `tests.perm_test` (57), `tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
 module for its area and is registered in `app/routes/__init__.py`.
+A half-filled new order is kept on the phone only (`app/static/draft.js`:
+text in localStorage, photos in IndexedDB) and is dropped only when the save
+redirect carries `?saved=1`, so a failed save never loses it.
+A measurement slip is the customer's but `order_id` names the order it was
+taken with (004): an order shows only its own photos, never another order's
+of the same person; only the cutting screen falls back to the latest on file,
+labelled as such. Every new-order form carries an `intake_token`: one order
+per token, under an advisory lock, so repeated taps on Save make one order. A fixed path like
+`/customers/suggest` must be declared before `/customers/{cid}`.
 Timestamps shown to a person go through the `clock` template filter (IST):
 asyncpg returns `timestamptz` in UTC, and `strftime('%-I')` crashes on Windows.
 

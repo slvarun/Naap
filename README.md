@@ -14,40 +14,65 @@ late before it is late.
   tells her; she decides.
 - Nothing measures tailor productivity.
 
-## Local development
+## Running it on this machine
 
-Needs Docker Desktop (running) and Python 3.10 or newer. Commands are for
-PowerShell on Windows; on macOS/Linux use `.venv/bin/python` and `cp`.
+There is no local database. The app on your machine uses **the live Supabase
+database and bucket**, the same ones Render uses. Every click changes her real
+orders, so treat it like using the live site.
+
+Needs Python 3.10 or newer. Commands are for PowerShell on Windows; on
+macOS/Linux use `.venv/bin/python` and `cp`.
 
 ```powershell
-git clone https://github.com/alvarun/Naap.git
+git clone https://github.com/slvarun/Naap.git
 cd Naap
-docker compose up -d --wait                    # Postgres 16 on localhost:5433
 py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env                         # already points at the docker database
-
-.venv\Scripts\python -m scripts.migrate        # creates db "naap", applies migrations/ in order
-.venv\Scripts\python -m scripts.seed           # sample shop; --reset to start over
+copy .env.example .env                                   # then fill in the live values
+.venv\Scripts\python scripts\check_env.py                 # every line PASS before going on
 .venv\Scripts\python -m uvicorn app.main:app --reload --env-file .env
 ```
 
 Open <http://localhost:8000> (use `localhost`: the session cookie is `Secure`,
-and browsers only relax that for localhost). Seed logins:
+and browsers only relax that for localhost). Log in with your real staff
+names and PINs, or leave the name blank and use `APP_PASSWORD`.
 
-| Name | PIN | Role |
-| --- | --- | --- |
-| Amma | 1111 | owner (or leave name blank and use `APP_PASSWORD`) |
-| Suresh | 2222 | cutting master |
-| Padma | 3333 | worker |
-| Razia | 4444 | worker |
+`--env-file .env` loads the values for the app only, so they never sit in your
+shell where a test run could pick them up.
 
-The seed has two overdue orders, two due soon, one ready, one collected but
-unpaid, one collected and settled, and one off-site with Suresh. It has no
-measurement slips, because those are photos in the Supabase bucket. Photo
-upload only works if `.env` has real `SUPABASE_*` values.
+### Trying it on a phone
 
-`docker compose down -v` throws the database away entirely.
+The phone must be on the same Wi-Fi as the laptop. In PowerShell:
+
+```powershell
+$env:LAN_TESTING = "1"
+.venv\Scripts\python -m uvicorn app.main:app --reload --env-file .env --host 0.0.0.0
+```
+
+Then on the phone open `http://<laptop's Wi-Fi IPv4 from ipconfig>:8000`.
+`LAN_TESTING=1` lets the sign-in cookie travel over plain http, and only for
+home-network addresses. It is for this laptop only: never set it on Render.
+The phone is using the live database, just like the laptop.
+
+### Demo data
+
+```powershell
+.venv\Scripts\python scripts\demo.py add       # into the database .env points at, i.e. LIVE
+.venv\Scripts\python scripts\demo.py remove    # deletes exactly the demo rows
+.venv\Scripts\python scripts\demo.py status
+```
+
+Nine customers and orders (overdue, due soon, ready, collected but unpaid,
+settled, one off-site) and three staff logins: `DEMO-Suresh` 2222 (cutting
+master), `DEMO-Padma` 3333 and `DEMO-Razia` 4444 (workers). Every name starts
+with `DEMO-`, and that prefix is all `remove` matches on. **Run `remove`
+before she starts using it for real**: until then, anyone who knows those
+PINs can log in to the live site. If no orders are left afterwards, numbering
+restarts at B-1.
+
+`scripts/migrate.py` and `scripts/seed.py` only work against a Postgres on
+this machine and refuse Supabase. Migrations reach the live database by hand,
+in the Supabase SQL editor.
 
 ### Layout
 
@@ -56,8 +81,8 @@ app/main.py        builds the app, mounts routers     app/auth.py     PINs, sess
 app/config.py      environment                        app/db.py       Postgres pool
 app/helpers.py     phone, money, dates                app/storage.py  private photo bucket
 app/web.py         templates, static, the IST clock   app/routes/     one module per area
-migrations/        append-only SQL, NNN_name.sql      scripts/        migrate, seed (local only)
-tests/             smoke, permission, guard
+migrations/        append-only SQL, NNN_name.sql      scripts/        check_env; migrate, seed (local only)
+tests/             smoke, permission, guard        .github/        runs the tests on every push
 ```
 
 ## Production setup
@@ -69,13 +94,40 @@ tests/             smoke, permission, guard
    - Project Settings → Database → copy the pooled connection URI (port 6543)
    - Project Settings → API → copy the `service_role` key
 
-2. **Render** — New Web Service → connect this repo → **Starter plan**.
-   Set `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `APP_PASSWORD`.
-   Health check path `/healthz`.
+2. **Check the values before they go into Render.** Render's dashboard is
+   filled in by hand and `render.yaml` is not used, so nothing else checks them.
+   Your `.env` holds the same live values the local app uses (git ignores it,
+   and every other `.env.*` file except `.env.example`):
 
-3. **Domain** — CNAME `app` → the Render URL. Render issues the certificate.
+   ```powershell
+   .venv\Scripts\python scripts\check_env.py       # or --env-file <other file>
+   ```
 
-4. On her phone: open the site, then "Add to Home Screen".
+   It checks each piece separately and prints one line per check, saying
+   what is wrong and where in Supabase to fix it:
+
+   | Check | Fails when |
+   | --- | --- |
+   | `database` | URL doesn't parse; `[YOUR-PASSWORD]` left in; `@` `#` `/` unencoded in the password; wrong pooler user; can't connect or log in. Warns on port 5432 instead of the 6543 transaction pooler |
+   | `schema` | a migration is missing, by file name (tables, `staff`, `orders.off_site`, the views) |
+   | `url` | `SUPABASE_URL` unreachable, has a path, or is a different project from `DATABASE_URL` |
+   | `key` | publishable or anon key instead of a secret one, a key from another project, or storage rejects it (`apikey` header for `sb_secret_`, plus `Bearer` for legacy JWTs) |
+   | `bucket` | `SUPABASE_BUCKET` doesn't exist, **or is public**: customers' slips would be readable by anyone with a link |
+   | `secrets` | `APP_PASSWORD` / `SESSION_SECRET` missing or still the `.env.example` defaults |
+
+   It only reads. It never writes to the database or the bucket, and never
+   prints a secret. It exits 1 on any FAIL; WARN lines don't fail it. Only
+   the file is read, not your shell variables, so what passes is exactly what
+   you paste. With no `--env-file` it checks `.env`.
+
+3. **Render**: New Web Service → connect this repo.
+   Paste the same values: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+   `SUPABASE_BUCKET`, `APP_PASSWORD`, `SESSION_SECRET`. Health check path `/healthz`.
+   `SESSION_SECRET` must stay the value Render already has: it salts every PIN.
+
+4. **Domain** — CNAME `app` → the Render URL. Render issues the certificate.
+
+5. On her phone: open the site, then "Add to Home Screen".
 
 ## Before handing it over
 
@@ -86,24 +138,23 @@ tests/             smoke, permission, guard
 
 ## Tests
 
-With the docker database up (no other setup needed, the suites migrate their own):
+The tests run **on GitHub, on every push** (`.github/workflows/tests.yml`),
+against a throwaway Postgres that exists only for that run. Results are in the
+repo's **Actions** tab, and a red ✗ appears next to any commit that broke
+something. Nothing runs on your machine, and nothing touches Supabase.
 
-```powershell
-.venv\Scripts\python -m tests.smoke_test    # 30 functional
-.venv\Scripts\python -m tests.perm_test     # 37 permission, by URL, per role
-.venv\Scripts\python -m tests.guard_test    # 11: the never-touch-Supabase guard
-```
+| Suite | Checks |
+| --- | --- |
+| `tests.guard_test` | 11: the suites refuse any non-local database |
+| `tests.smoke_test` | 98 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos |
+| `tests.perm_test` | 57 permission, by URL, per role, the sign-in cookie, and who may edit or delete |
 
-They run against a real Postgres with no mocks for the database, in a separate
-database, `naap_test`. Each run empties it and starts from known data, so
-your seeded dev data in `naap` is never touched.
+Two guards keep them off anything that matters. They refuse any
+`DATABASE_URL` whose host is not the machine they run on, and they refuse to
+empty a database whose name does not end in `_test`.
 
-Two guards stop them writing anywhere that matters. They refuse any
-`DATABASE_URL` whose host is not this machine, and they refuse to empty a
-database whose name does not end in `_test`. Leave `DATABASE_URL` unset in
-your shell. The `--env-file .env` above keeps it out of the shell.
+To run them yourself, you'd need a Postgres on this machine (port 5432, user
+and password `postgres`), then `python -m tests.smoke_test` etc.
 
-Smoke covers auth, intake, phone normalisation, the due-soon boundary, status
-reversal for alterations, payment moving independently of status, and two
-people sharing one phone number. Green tests are not proof that a screen
-looks right. Render anything you change and look at it.
+Green tests are not proof that a screen looks right. Render anything you
+change and look at it.

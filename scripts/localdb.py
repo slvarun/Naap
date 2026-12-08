@@ -13,25 +13,40 @@ import asyncpg
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIGRATIONS = ROOT / "migrations"
 
-# docker-compose.yml publishes Postgres on 127.0.0.1:5433
-DEV_DSN = "postgresql://postgres:postgres@localhost:5433/naap"
-TEST_DSN = "postgresql://postgres:postgres@localhost:5433/naap_test"
+# Only for a Postgres on this machine, or the one GitHub Actions starts
+# for the tests (.github/workflows/tests.yml). Never Supabase.
+DEV_DSN = "postgresql://postgres:postgres@localhost:5432/naap"
+TEST_DSN = "postgresql://postgres:postgres@localhost:5432/naap_test"
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
-def load_env_file(path: pathlib.Path = ROOT / ".env") -> None:
-    """Read KEY=VALUE lines from .env into os.environ, without overriding
-    anything already set. Enough for this project; no dependency needed."""
+def read_env_file(path: pathlib.Path = ROOT / ".env") -> dict[str, str]:
+    """KEY=VALUE lines from an env file. Enough for this project; no dependency.
+
+    Quoted values are taken literally. Unquoted values end at ' #' (an inline
+    comment), as python-dotenv does, so a '#' inside a password is kept."""
+    out = {}
     if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
+        return out
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        value = value.split(" #", 1)[0].strip().strip('"').strip("'")
-        os.environ.setdefault(key.strip(), value)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        else:
+            value = value.split(" #", 1)[0].strip()
+        out[key.strip()] = value
+    return out
+
+
+def load_env_file(path: pathlib.Path = ROOT / ".env") -> None:
+    """Read .env into os.environ, without overriding anything already set."""
+    for key, value in read_env_file(path).items():
+        os.environ.setdefault(key, value)
 
 
 def dsn_host(dsn: str) -> str:

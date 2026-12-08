@@ -65,8 +65,9 @@ def login(c, name, pin):
     return c.post("/login", data={"name": name, "pin": pin}, follow_redirects=False)
 
 
-OWNER_ONLY = ["/customers?q=a", "/outstanding", "/new", "/staff", f"/orders/{OID}",
-              f"/orders/{OID}/message"]
+OWNER_ONLY = ["/customers?q=a", "/customers/suggest?phone=9876", "/outstanding", "/new",
+              "/staff", f"/orders/{OID}", f"/orders/{OID}/message", f"/orders/{OID}/photos",
+              f"/orders/{OID}/edit", f"/orders/{OID}/delete"]
 CUTTER_OK = ["/cutting"]
 
 with TestClient(app, base_url="https://testserver") as c:
@@ -152,5 +153,64 @@ with TestClient(app, base_url="https://testserver") as c:
     check("unknown name rejected", r.status_code == 401)
     r = c.post("/login", data={"name": "", "pin": "ownerpass"}, follow_redirects=False)
     check("owner master password still works", r.status_code == 303)
+
+print("\nediting is the owner's, and stays hers in History")
+EDITME = str(query("""select o.id from orders o join staff s on s.id = o.assigned_to
+                      where lower(s.name) = 'razia' limit 1"""))
+with TestClient(app, base_url="https://testserver") as c:
+    login(c, "Razia", "4444")
+    r = c.post(f"/orders/{EDITME}/edit", data={"garments": "hacked", "promised_date": "2030-01-01"},
+               follow_redirects=False)
+    check("worker cannot post an edit", r.status_code == 303 and r.headers.get("location") == "/")
+    c.get("/logout"); login(c, "Suresh", "2222")
+    r = c.post(f"/orders/{EDITME}/edit", data={"garments": "hacked", "promised_date": "2030-01-01"},
+               follow_redirects=False)
+    check("cutter cannot post an edit", r.headers.get("location") == "/")
+    check("and nothing changed", query("select garments from orders where id = $1::uuid", EDITME) != "hacked")
+    no = query("select order_no from orders where id = $1::uuid", EDITME)
+    r = c.post(f"/orders/{EDITME}/delete", data={"confirm_no": no}, follow_redirects=False)
+    check("cutter cannot delete an order", r.headers.get("location") == "/")
+    c.get("/logout"); login(c, "Razia", "4444")
+    r = c.post(f"/orders/{EDITME}/delete", data={"confirm_no": no}, follow_redirects=False)
+    check("worker cannot delete an order", r.headers.get("location") == "/")
+    check("and it still exists", query("select count(*) from orders where id = $1::uuid", EDITME) == 1)
+    c.get("/logout"); login(c, "Suresh", "2222")
+    c.get("/logout"); login(c, "Amma", "1111")
+    g = query("select garments from orders where id = $1::uuid", EDITME)
+    d = str(query("select promised_date + 1 from orders where id = $1::uuid", EDITME))
+    c.post(f"/orders/{EDITME}/edit", data={"customer_action": "keep", "garments": g, "promised_date": d,
+           "fabric": "customer", "with_whom": "Razia", "advance_paid": "100", "total_amount": "300",
+           "payment": "unpaid"})
+    c.get("/logout"); login(c, "Razia", "4444")
+    c.post(f"/orders/{EDITME}/status", data={"status": "done"})
+    check("worker's tap is stamped with the worker", query(
+        "select count(*) from status_log where order_id = $1::uuid and source <> 'edit' and by_staff is not null",
+        EDITME) >= 1)
+    check("owner's edit is never stamped as the worker's", query(
+        "select count(*) from status_log where order_id = $1::uuid and source = 'edit' and by_staff is not null",
+        EDITME) == 0 and query(
+        "select count(*) from status_log where order_id = $1::uuid and source = 'edit'", EDITME) == 1)
+
+print("\nthe sign-in cookie stays Secure except phone testing on the home Wi-Fi")
+from app import config  # noqa: E402
+
+
+def cookie_flags(base, lan):
+    config.LAN_TESTING = lan
+    with TestClient(app, base_url=base) as cc:
+        r = cc.post("/login", data={"name": "", "pin": "ownerpass"}, follow_redirects=False)
+    return r.headers.get("set-cookie", "").lower()
+
+
+try:
+    check("Secure by default, even over http", "secure" in cookie_flags("http://192.168.1.5", False))
+    check("LAN_TESTING: no Secure on a home-network address",
+          "s=" in cookie_flags("http://192.168.1.5", True)
+          and "secure" not in cookie_flags("http://192.168.1.5", True))
+    check("LAN_TESTING never weakens a public host",
+          "secure" in cookie_flags("http://naap.onrender.com", True))
+    check("LAN_TESTING never weakens https", "secure" in cookie_flags("https://192.168.1.5", True))
+finally:
+    config.LAN_TESTING = False
 
 check.finish()

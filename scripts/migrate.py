@@ -35,7 +35,7 @@ async def migrate(dsn: str, quiet: bool = False) -> list[str]:
         if not done and await conn.fetchval("select to_regclass('public.orders') is not null"):
             raise SystemExit(
                 f"{db_name(dsn)} already has tables but no record of which migrations "
-                "ran. Drop it (docker compose down -v) and run this again."
+                "ran. Drop the database and run this again."
             )
 
         applied = []

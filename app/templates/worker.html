@@ -1,40 +1,44 @@
-{% extends "base.html" %}{% block brand %}My work{% endblock %}{% block body %}
+{% extends "base.html" %}{% block brand %}My work{% endblock %}{% block title %}My work{% endblock %}{% block body %}
 {% if noid %}
-  <p class="empty">Nothing assigned to this login yet.</p>
+  <p class="empty">This login isn't linked to a person, so nothing can be assigned to it.</p>
 {% elif not rows %}
   <p class="empty">Nothing assigned to you right now.</p>
 {% else %}
-<ul class="orders">
+<ul class="list">
 {% for r in rows %}
-  <li class="order {% if r.status == 'done' %}ready{% elif r.overdue %}overdue{% elif r.days_left <= 2 %}soon{% endif %}">
-    <div class="row1">
-      <span class="no">{{ r.order_no }}</span>
-      <span class="who">{{ r.garments }}</span>
-      <span class="when">
-        {% if r.overdue %}{{ -r.days_left }}d late
-        {% elif r.days_left == 0 %}today
-        {% elif r.days_left == 1 %}tomorrow
-        {% else %}{{ r.days_left }}d{% endif %}
-      </span>
+  <li class="row {% if r.status == 'done' %}ready{% elif r.overdue %}late{% elif r.days_left <= 2 %}soon{% endif %}">
+    <div class="in">
+      <div class="line1">
+        <span class="no">{{ r.order_no }}</span>
+        <span class="who">{{ r.garments }}</span>
+        <span class="when">
+          {%- if r.status == 'done' %}finished
+          {%- elif r.overdue %}{{ -r.days_left }} day{{ '' if r.days_left == -1 else 's' }} late
+          {%- elif r.days_left == 0 %}today
+          {%- elif r.days_left == 1 %}tomorrow
+          {%- else %}in {{ r.days_left }} days{% endif -%}
+        </span>
+      </div>
+      <div class="line2">
+        <span class="what">Ready by {{ r.promised_date.strftime('%A %d %b') }}</span>
+        <span class="tags">
+          {% if r.is_cut %}<span class="tag ready">cut</span>{% else %}<span class="tag warn">not cut yet</span>{% endif %}
+          {% if r.off_site %}<span class="tag soon">away from shop</span>{% endif %}
+        </span>
+      </div>
+      <form method="post" action="/orders/{{ r.id }}/status" class="acts">
+        {% if r.status == 'done' %}
+          <input type="hidden" name="status" value="not_done">
+          <button class="small quiet">Not finished after all</button>
+        {% else %}
+          <input type="hidden" name="status" value="done">
+          <button class="small">I've finished this</button>
+        {% endif %}
+      </form>
     </div>
-    <div class="row2">
-      <span class="items">Ready by {{ r.promised_date.strftime('%a %d %b') }}</span>
-      {% if r.is_cut %}<span class="tag ready">cut</span>
-      {% else %}<span class="tag warn">not cut yet</span>{% endif %}
-      {% if r.off_site %}<span class="tag">away from shop</span>{% endif %}
-    </div>
-    <form method="post" action="/orders/{{ r.id }}/status">
-      {% if r.status == 'done' %}
-        <input type="hidden" name="status" value="not_done">
-        <button class="small secondary">Not finished after all</button>
-      {% else %}
-        <input type="hidden" name="status" value="done">
-        <button class="small">I've finished this</button>
-      {% endif %}
-    </form>
   </li>
 {% endfor %}
 </ul>
 {% endif %}
-<p class="hint">Marking something finished tells the shop it is ready. If it comes back for alteration, mark it not finished again.</p>
+<p class="note" style="margin-top:16px">Marking something finished tells the shop it is ready. If it comes back for alteration, mark it not finished again.</p>
 {% endblock %}

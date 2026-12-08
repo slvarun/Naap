@@ -1,52 +1,104 @@
 {% extends "base.html" %}{% block body %}
 
-{% if counts.overdue or counts.due_soon %}
-<div class="banner{% if counts.overdue %} bad{% endif %}">
-  {% if counts.overdue %}<b>{{ counts.overdue }} overdue</b>{% endif %}
-  {% if counts.overdue and counts.due_soon %} · {% endif %}
-  {% if counts.due_soon %}{{ counts.due_soon }} due in the next 2 days{% endif %}
-</div>
-{% endif %}
+{#- The measuring tape: unfinished work by due date. Late on the left in red,
+    today at the marked segment, a week of graduations, then later. Tapping a
+    mark jumps to the first order in it. -#}
+<nav class="tape" aria-label="Work due, by day">
+  <ol>
+  {% for m in tape %}
+    <li class="{{ m.key }}{% if m.late %} late{% endif %}{% if m.today %} today{% endif %}{% if not m.count %} zero{% endif %}">
+      {% if m.count %}<a href="#{{ m.key }}" aria-label="{{ m.count }} {{ 'late' if m.late else 'due ' ~ m.label|lower }}">
+      {%- else %}<span class="mark">{% endif %}
+        <span class="day">{{ m.label }}</span>
+        {% if m.date %}<span class="date num">{{ m.date }}</span>{% endif %}
+        <span class="count num">{{ m.count }}</span>
+      {% if m.count %}</a>{% else %}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</nav>
+
+<p class="summary">
+  {%- if counts.overdue %}<b>{{ counts.overdue }} late</b>{% endif %}
+  {%- if counts.overdue and (counts.due_soon or counts.ready) %}, {% endif %}
+  {%- if counts.due_soon %}{{ counts.due_soon }} due in the next 2 days{% endif %}
+  {%- if counts.due_soon and counts.ready %}, {% endif %}
+  {%- if counts.ready %}{{ counts.ready }} ready to collect{% endif %}
+  {%- if not (counts.overdue or counts.due_soon or counts.ready) and orders %}Nothing late, nothing due in the next 2 days.{% endif %}
+</p>
+
+{% set gone = request.query_params.get('deleted') %}
+{% if gone %}<p class="alert ok">{{ gone }} was deleted.</p>{% endif %}
 
 {% if away %}
-<div class="card away">
+<section class="away">
   <h2>Away from the shop</h2>
-  <ul class="log">
+  <ul>
   {% for a in away %}
-    <li><b>{{ a.order_no }}</b> {{ a.garments }} — with {{ a.with_whom or 'someone' }},
-      {{ a.days_out }} day(s){% if a.days_out > 7 %} <span class="tag warn">chase this</span>{% endif %}</li>
+    <li><span class="no">{{ a.order_no }}</span> {{ a.garments }}, with {{ a.with_whom or 'someone' }}
+      for {{ a.days_out }} day{{ '' if a.days_out == 1 else 's' }}{% if a.days_out > 7 %} <span class="tag warn">chase this</span>{% endif %}</li>
   {% endfor %}
   </ul>
-</div>
+</section>
 {% endif %}
 
 {% if not orders %}
-  <p class="empty">No live orders. <a href="/new">Take one</a>.</p>
+  <p class="empty">No orders in the shop.<br><a href="/new">Take a new order</a></p>
 {% endif %}
 
-<ul class="orders">
+<ul class="list">
 {% for o in orders %}
-  <li class="order {% if o.overdue %}overdue{% elif o.due_soon %}soon{% endif %}{% if o.status=='done' %} ready{% endif %}">
+  {% set state = 'late' if o.overdue else ('ready' if o.status == 'done' else ('soon' if o.due_soon else '')) %}
+  <li class="row {{ state }}"{% if anchors.get(o.id) %} id="{{ anchors[o.id] }}"{% endif %}>
     <a href="/orders/{{ o.id }}">
-      <div class="row1">
+      <div class="line1">
         <span class="no">{{ o.order_no }}</span>
         <span class="who">{{ o.customer_name }}</span>
         <span class="when">
-          {% if o.overdue %}{{ -o.days_left }}d late
-          {% elif o.days_left == 0 %}today
-          {% elif o.days_left == 1 %}tomorrow
-          {% else %}{{ o.days_left }}d{% endif %}
+          {%- if o.status == 'done' %}ready
+          {%- elif o.overdue %}{{ -o.days_left }} day{{ '' if o.days_left == -1 else 's' }} late
+          {%- elif o.days_left == 0 %}today
+          {%- elif o.days_left == 1 %}tomorrow
+          {%- else %}in {{ o.days_left }} days{% endif -%}
         </span>
       </div>
-      <div class="row2">
-        <span class="items">{{ o.garments }}</span>
-        {% if o.status == 'done' %}<span class="tag ready">ready</span>{% endif %}
-        {% if o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
-        {% if o.off_site %}<span class="tag warn">away</span>{% endif %}
-        {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} to return</span>{% endif %}
+      <div class="line2">
+        <span class="what">{{ o.garments }}</span>
+        {% if o.with_whom or o.off_site or o.items_to_return %}
+        <span class="tags">
+          {% if o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
+          {% if o.off_site %}<span class="tag soon">away from shop</span>{% endif %}
+          {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} of theirs to return</span>{% endif %}
+        </span>
+        {% endif %}
       </div>
     </a>
+    {% if photos.get(o.id) %}
+    {#- Outside the row's link: a button can't sit inside an <a>. -#}
+    <button type="button" class="pics" data-photos="/orders/{{ o.id }}/photos"
+            aria-label="See the {{ photos[o.id] }} photo{{ '' if photos[o.id] == 1 else 's' }} for {{ o.order_no }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg>
+      {{ photos[o.id] }} photo{{ '' if photos[o.id] == 1 else 's' }}
+    </button>
+    {% endif %}
   </li>
 {% endfor %}
 </ul>
+
+<dialog class="viewer" data-viewer aria-label="Photos">
+  <div class="v-top">
+    <b class="v-title"></b>
+    <button type="button" class="v-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="v-stage"><img alt=""><p class="v-msg" hidden></p></div>
+  <p class="v-cap"></p>
+  <div class="v-nav">
+    <button type="button" class="small quiet v-prev">Previous</button>
+    <span class="v-count num"></span>
+    <button type="button" class="small quiet v-next">Next</button>
+  </div>
+</dialog>
 {% endblock %}
+{% block scripts %}<script src="/static/viewer.js" defer></script>{% endblock %}

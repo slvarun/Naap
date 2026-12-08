@@ -37,20 +37,21 @@ which trades a dashboard for `flyctl`. Either is fine.
 
 ## Local development
 
-```
-  docker compose up        -> Postgres 16 in a container
-  uvicorn app.main:app     -> the same app, reading .env
+```text
+  uvicorn app.main:app --env-file .env   -> the same app, on this machine,
+                                            against the LIVE Supabase database
 ```
 
-Storage is the one thing that is not local: there is no MinIO. With no valid
-`SUPABASE_*` values, photo upload raises `StorageError` and `/healthz` reports
-storage as unreachable. Everything else works. If photo flows need real
-testing, make a **second, throwaway Supabase project** — never point local
-development at the live one.
+There is no local database. That was a deliberate choice (8 Dec 2026): no
+containers on the dev machine. The cost is that **every click while
+developing changes real orders**. Check the values first with
+`python scripts/check_env.py`.
 
-**The tests refuse to run against a non-local `DATABASE_URL`.** They create and
-modify orders. The guard exists because one careless `export` would write junk
-into a real shop's data.
+The tests never run here. They run on GitHub Actions against a throwaway
+Postgres (see Deploying). **They refuse to run against a non-local
+`DATABASE_URL`**, and refuse to empty any database not named `*_test`. They
+create and modify orders, and the guard exists because one careless `export`
+would write junk into a real shop's data.
 
 ## Deploying
 
@@ -58,7 +59,7 @@ into a real shop's data.
   git push origin main
         |
         v
-  GitHub (alvarun/Naap)
+  GitHub (slvarun/Naap) --> Actions: guard, smoke, perm tests
         |  webhook
         v
   Render: pip install -r requirements.txt
@@ -66,8 +67,9 @@ into a real shop's data.
           health check GET /healthz
 ```
 
-That is the entire pipeline. No CI, no staging environment, no Docker image, no
-migration step.
+Tests run on GitHub Actions on every push, but Render does not wait for them:
+a red ✗ in GitHub does not stop the deploy. No staging environment, no Docker
+image, no migration step.
 
 **Migrations are NOT applied by the deploy.** They are pasted by hand into the
 Supabase SQL editor, in order. This is the single most important operational

@@ -1,12 +1,19 @@
 """Templates and static files, with paths that work from any directory."""
+import mimetypes
 import pathlib
 from datetime import datetime, timedelta, timezone
 
 from fastapi.templating import Jinja2Templates
 
+from . import config
+from .auth import session_of
+
 HERE = pathlib.Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 TEMPLATE_DIR = HERE / "templates"
+
+# Windows' type table has no .woff2, so the font went out as text/plain.
+mimetypes.add_type("font/woff2", ".woff2")
 
 # India has no daylight saving, so a fixed offset is exact and needs no
 # timezone database (which Windows does not ship).
@@ -29,4 +36,14 @@ def clock(ts: datetime | None) -> str:
     return ts.strftime(f"%d %b, {hour}:%M %p")
 
 
+def rupees(v) -> str:
+    """₹1,250: whole rupees, as she writes them."""
+    return "₹{:,.0f}".format(v or 0)
+
+
 templates.env.filters["clock"] = clock
+templates.env.filters["rupees"] = rupees
+# base.html shows the menu for whoever is signed in. Routes used to have to
+# pass `who` for the menu to appear, and most owner pages did not.
+templates.env.globals["session_of"] = session_of
+templates.env.globals["shop_name"] = config.SHOP_NAME

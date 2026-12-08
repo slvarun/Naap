@@ -1,4 +1,6 @@
 """Logging in and out."""
+import ipaddress
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -43,8 +45,21 @@ async def login(request: Request, name: str = Form(""), pin: str = Form("")):
 
     r = RedirectResponse("/", status_code=303)
     r.set_cookie(COOKIE, signer.dumps(who), httponly=True, max_age=COOKIE_MAX_AGE,
-                 samesite="lax", secure=True)
+                 samesite="lax", secure=cookie_secure(request))
     return r
+
+
+def cookie_secure(request: Request) -> bool:
+    """Secure always, except LAN_TESTING on a home-network or local address
+    reached over plain http (a phone testing against the laptop)."""
+    if not config.LAN_TESTING or request.url.scheme == "https":
+        return True
+    host = request.url.hostname or ""
+    try:
+        ip = ipaddress.ip_address(host)
+        return not (ip.is_private or ip.is_loopback)
+    except ValueError:
+        return host != "localhost"
 
 
 @router.get("/logout")

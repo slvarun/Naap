@@ -1,15 +1,19 @@
-{% extends "base.html" %}{% block body %}
-<form class="card" method="get" action="/customers">
-  <h1>Find a customer</h1>
-  <input name="q" value="{{ q }}" placeholder="Name or phone" autofocus autocomplete="off">
-  <button>Search</button>
-</form>
-{% if q and not rows %}<p class="empty">Nobody found for "{{ q }}".</p>{% endif %}
-<ul class="orders">
+{% extends "base.html" %}{% block title %}Customers{% endblock %}{% block body %}
+<section style="margin-bottom:18px">
+  <h1>Customers</h1>
+  <form method="get" action="/customers" class="inline" role="search">
+    <input name="q" value="{{ q }}" placeholder="Name or phone number" aria-label="Name or phone number" autofocus autocomplete="off">
+    <button>Find</button>
+  </form>
+</section>
+{% if q and not rows %}<p class="empty">Nobody called or numbered “{{ q }}”.<br><a href="/new">Take a new order</a></p>{% endif %}
+{% if not q %}<p class="note">Type part of a name or any digits of a phone number.</p>{% endif %}
+<ul class="list" style="--nocol:0px">
 {% for c in rows %}
-  <li class="order"><a href="/customers/{{ c.id }}">
-    <div class="row1"><span class="who">{{ c.name }}</span><span class="when">{{ c.orders }} orders</span></div>
-    <div class="row2"><span class="items">{{ c.phone }}</span></div>
+  <li class="row"><a href="/customers/{{ c.id }}">
+    <div class="line1"><span class="who">{{ c.name }}</span>
+      <span class="when">{{ c.orders }} order{{ '' if c.orders == 1 else 's' }}</span></div>
+    <div class="line2" style="padding-left:0"><span class="what num">{{ c.phone }}</span></div>
   </a></li>
 {% endfor %}
 </ul>
