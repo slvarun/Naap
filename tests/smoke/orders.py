@@ -1,6 +1,8 @@
 """An order's life: sign in, take it, the board, status, payment."""
 import re
-from datetime import date, timedelta
+from datetime import timedelta
+
+from app.web import shop_today
 
 
 def run(c, check, s):
@@ -13,7 +15,7 @@ def run(c, check, s):
     check("owner password sets session", r.status_code == 303)
 
     print("\nintake")
-    due = (date.today() + timedelta(days=1)).isoformat()
+    due = (shop_today() + timedelta(days=1)).isoformat()  # the app's day (IST), not this machine's
     r = c.post("/new", data={
         "name": "Priya", "phone": "+91 98765 43210",
         "garments": "2 blouses", "promised_date": due,

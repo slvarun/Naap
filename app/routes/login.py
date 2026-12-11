@@ -1,4 +1,5 @@
 """Logging in and out."""
+import asyncio
 import ipaddress
 import time
 
@@ -22,6 +23,20 @@ async def _active_names():
 # (Render runs one); a restart forgets the count.
 TRIES, WINDOW = 5, 15 * 60
 _wrong: dict[str, list[float]] = {}
+# One sign-in at a time, from "is it locked?" to "count the wrong try": the
+# check waits on the database, and guesses sent all at once must not all pass
+# it before any is counted. A shop's handful of sign-ins never notice.
+# One lock per event loop: a lock belongs to the loop it first waited on, and
+# the tests start the app more than once.
+_turns: dict[int, asyncio.Lock] = {}
+
+
+def _one_at_a_time() -> asyncio.Lock:
+    loop = id(asyncio.get_running_loop())
+    if loop not in _turns:
+        _turns.clear()  # a loop that has ended needs no lock
+        _turns[loop] = asyncio.Lock()
+    return _turns[loop]
 
 
 def _recent(key: str) -> list[float]:
@@ -65,30 +80,31 @@ async def login(request: Request, name: str = Form(""), pin: str = Form("")):
     # A person's name signs in with that person's PIN and nothing else: the
     # owner's password never stands in for someone else's PIN.
     key = "owner-password" if not name else "staff:" + name.lower()
-    if locked(key):
-        return _page(request, names, "locked", name, status=429)
-    cookie, row = None, None
-    if not pin:
-        pass
-    elif not name:
-        if same(pin, config.APP_PASSWORD):
+    async with _one_at_a_time():
+        if locked(key):
+            return _page(request, names, "locked", name, status=429)
+        cookie, row = None, None
+        if not pin:
+            pass
+        elif not name:
+            if same(pin, config.APP_PASSWORD):
+                row = await db.fetchrow(
+                    "select id from staff where role = 'owner' and active order by created_at limit 1")
+                cookie = session_cookie(str(row["id"]) if row else None, config.APP_PASSWORD, master=True)
+        else:
             row = await db.fetchrow(
-                "select id from staff where role = 'owner' and active order by created_at limit 1")
-            cookie = session_cookie(str(row["id"]) if row else None, config.APP_PASSWORD, master=True)
-    else:
-        row = await db.fetchrow(
-            "select id, pin_hash from staff where lower(name) = lower($1) and active", name)
-        # hash even when the name is unknown, so timing doesn't tell names apart
-        tried = hash_pin(pin)
-        if row and same(tried, row["pin_hash"]):
-            cookie = session_cookie(str(row["id"]), row["pin_hash"])
+                "select id, pin_hash from staff where lower(name) = lower($1) and active", name)
+            # hash even when the name is unknown, so timing doesn't tell names apart
+            tried = hash_pin(pin)
+            if row and same(tried, row["pin_hash"]):
+                cookie = session_cookie(str(row["id"]), row["pin_hash"])
 
-    if not cookie:
-        if not name or row:  # only real accounts are counted (and so remembered)
-            _count_wrong(key)
-        return _page(request, names, "locked" if locked(key) else "bad", name)
+        if not cookie:
+            if not name or row:  # only real accounts are counted (and so remembered)
+                _count_wrong(key)
+            return _page(request, names, "locked" if locked(key) else "bad", name)
 
-    _wrong.pop(key, None)
+        _wrong.pop(key, None)
     r = RedirectResponse("/", status_code=303)
     r.set_cookie(COOKIE, cookie, httponly=True, max_age=COOKIE_MAX_AGE,
                  samesite="lax", secure=cookie_secure(request))

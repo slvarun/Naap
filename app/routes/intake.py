@@ -1,6 +1,6 @@
 """Taking a new order at the counter."""
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from .. import db, photos, storage
 from ..auth import OWNER, require
 from ..helpers import as_date, money, normalise_phone
-from ..web import templates
+from ..web import shop_today, templates
 
 router = APIRouter()
 
@@ -35,7 +35,7 @@ async def new_form(request: Request, customer_id: str | None = None):
             "request": request,
             "customer": customer,
             "tailors": await tailor_names(),
-            "default_date": (date.today() + timedelta(days=7)).isoformat(),
+            "default_date": (shop_today() + timedelta(days=7)).isoformat(),
             # One per form: saving twice with it finds the first order.
             "intake_token": str(uuid.uuid4()),
         },

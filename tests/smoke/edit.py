@@ -1,5 +1,7 @@
 """Editing an order after it was taken: every field, and its History."""
-from datetime import date, timedelta
+from datetime import timedelta
+
+from app.web import shop_today
 from tests.common import query
 
 
@@ -22,7 +24,7 @@ def run(c, check, s):
     r = c.post(f"/orders/{new_oid}/edit", data=same, follow_redirects=False)
     check("saving without changes changes nothing", r.headers["location"].endswith("edited=0") and logs() == 0)
 
-    later = (date.today() + timedelta(days=9)).isoformat()
+    later = (shop_today() + timedelta(days=9)).isoformat()
     r = c.post(f"/orders/{new_oid}/edit", data={**same,
         "garments": "photos test, 2 blouses", "promised_date": later, "trial_date": due,
         "fabric": "both", "with_whom": "Razia", "total_amount": "1,500", "advance_paid": "500",

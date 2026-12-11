@@ -1,13 +1,11 @@
 """The owner's page for one order: everything about it, money included."""
-from datetime import date
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from ... import db, photos, storage
 from ...auth import OWNER, require
 from ...helpers import stale
-from ...web import templates
+from ...web import shop_today, templates
 from ..intake import tailor_names
 from .common import order_with_customer
 from .notes import notes_for
@@ -54,7 +52,7 @@ async def order_detail(request: Request, oid: str, edited: int | None = None,
             "on_file": on_file,
             "stale_measurement": stale(slips or ([on_file] if on_file else [])),
             # Computed here, never stored: how far past or before the promise.
-            "days_left": (o["promised_date"] - date.today()).days,
+            "days_left": (o["promised_date"] - shop_today()).days,
             "edited": edited,
             "notes": await notes_for(oid), "problem": problem, "added": added,
         },

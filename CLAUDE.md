@@ -17,7 +17,7 @@ runs against the LIVE Supabase database: every click is real data.
 Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
 throwaway Postgres. They REFUSE any non-local host and refuse to empty any
 database not named `*_test`. Never point them at Supabase. Suites:
-`tests.smoke_test` (125), `tests.perm_test` (96), `tests.login_test` (56),
+`tests.smoke_test` (125), `tests.perm_test` (96), `tests.login_test` (57),
 `tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
@@ -58,6 +58,8 @@ It reuses the board's sidebar (`board/_places.html`, `home="/cutting"`).
 A tailor is chosen only once an order is cut: `/orders/{id}/assign` refuses
 otherwise (taking a tailor off is always allowed). Dates on the board use `shop_today()`
 (IST), not `current_date` (UTC on Supabase) or `date.today()` (UTC on Render).
+Tests count days with `shop_today()` too: CI runs on UTC, and between midnight
+and 5:30 IST `date.today()` there is a day behind the app.
 Timestamps shown to a person go through the `clock` template filter (IST):
 asyncpg returns `timestamptz` in UTC, and `strftime('%-I')` crashes on Windows.
 
@@ -119,6 +121,10 @@ row on every request, so role comes from the database and removing someone,
 or changing their PIN or the shop password, ends their sessions on the next
 tap. Never put a role in the cookie. 5 wrong tries per name lock it for 15
 minutes (in memory: one process); the owner setting a new PIN lifts it.
+Sign-ins take turns (`_one_at_a_time`) from the lock check to the count, so
+guesses sent all at once are still stopped at 5. The lock is per name, not
+per address, on purpose: per address would let a stranger with many
+addresses try every 4-digit PIN.
 
 ## Things that have already bitten
 

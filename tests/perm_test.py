@@ -7,7 +7,7 @@ Starts from an empty test database and puts in exactly the people and
 orders below, so every check is about known data.
 """
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from tests.common import Checks, prepare, query
@@ -27,6 +27,7 @@ CUSTOMERS = [  # full name, phone, garments, assigned to, total
 
 async def shop(conn):
     from app.auth import hash_pin  # after prepare() has set SESSION_SECRET
+    from app.web import shop_today
     ids = {}
     for name, role, pin in STAFF:
         ids[name] = await conn.fetchval(
@@ -41,7 +42,7 @@ async def shop(conn):
             """insert into orders (order_no, customer_id, garments, promised_date,
                                    advance_paid, total_amount, assigned_to, with_whom)
                values (next_order_no(), $1, $2, $3, $4, $5, $6, $7)""",
-            cid, garments, date.today() + timedelta(days=3 + i), Decimal("100"),
+            cid, garments, shop_today() + timedelta(days=3 + i), Decimal("100"),
             Decimal(total), ids.get(who), who,
         )
 

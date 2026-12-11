@@ -35,5 +35,5 @@ jobs:
         run: python -m tests.smoke_test
       - name: permissions (96, by URL, per role)
         run: python -m tests.perm_test
-      - name: sign-in (56, each name only with its own PIN; sessions end when facts change)
+      - name: sign-in (57, each name only with its own PIN; sessions end when facts change)
         run: python -m tests.login_test

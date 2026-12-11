@@ -29,6 +29,8 @@ async def shop(conn):
 prepare(app_password=SHOP_PASSWORD, session_secret="login-test-secret-0123456789abcdef",
         fixture=shop)
 
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
 from fastapi.testclient import TestClient  # noqa: E402
 from app import config  # noqa: E402
 from app.auth import signer  # noqa: E402
@@ -217,6 +219,14 @@ with TestClient(app, base_url="https://testserver") as c:
         sign_in(c, f"Made Up {i}", "1234")
     check("made-up names are not remembered (nothing for a stranger to fill)",
           len(login_route._wrong) == before)
+    fresh()
+    # 20 guesses sent at the same moment: each is counted before the next is
+    # checked, so no more than 5 are ever tried against the PIN.
+    be(c, None)
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        codes = list(pool.map(lambda i: sign_in(c, "Padma", f"{1000 + i}").status_code, range(20)))
+    check("guesses sent all at once still stop after 5",
+          codes.count(401) <= login_route.TRIES and codes.count(429) >= 20 - login_route.TRIES, codes)
     fresh()
 
     print("\nPINs are 4 to 6 digits")
