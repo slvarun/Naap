@@ -31,3 +31,5 @@ form[data-sending] button[disabled],button[disabled][data-label]{opacity:.65}
 .known{background:var(--okbg);color:var(--ok);padding:11px 14px;border-radius:12px;margin:0 0 16px}
 .go{display:inline-block;font-weight:600;text-decoration:none;padding:6px 0}
 
+/* a list that saves when picked (forms.js): says so while the page reloads */
+.picked-note{align-self:center;font-size:15px;color:var(--dim);white-space:nowrap}

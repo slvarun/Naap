@@ -3,7 +3,7 @@
     he does there. Not a link as a whole: it holds forms. -#}
 {% from "board/_rows.html" import due %}
 
-{% macro row(r, side='', state='', away=true) %}
+{% macro row(r, side='', state='') %}
   <li class="row {{ state or ('late' if r.overdue else ('soon' if r.due_soon else '')) }}">
     <div class="in">
       <div class="line1">
@@ -11,23 +11,8 @@
         <span class="who">{{ r.customer_first_name }}</span>
         <span class="when">{{ side or due(r) }}</span>
       </div>
-      <div class="line2"><span class="what">{{ r.garments }}</span>{{ tags(r, away=away) }}</div>
+      <div class="line2"><span class="what">{{ r.garments }}</span></div>
       {{ caller() if caller }}
     </div>
   </li>
-{% endmacro %}
-
-{#- Only what isn't already said by the place he is looking at. -#}
-{% macro tags(r, cut=false, away=true) %}
-  {% if (cut and r.cut_at) or (away and r.off_site) %}<span class="tags">
-    {% if cut and r.cut_at %}<span class="tag ready">cut</span>{% endif %}
-    {% if away and r.off_site %}<span class="tag soon">away from shop</span>{% endif %}
-  </span>{% endif %}
-{% endmacro %}
-
-{% macro away_button(r) %}
-  <form method="post" action="/orders/{{ r.id }}/offsite">
-    <input type="hidden" name="off" value="{{ '0' if r.off_site else '1' }}">
-    <button class="small quiet">{{ 'Back at the shop' if r.off_site else 'Taking it with me' }}</button>
-  </form>
 {% endmacro %}

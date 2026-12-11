@@ -12,7 +12,7 @@ def run(c, check, s):
         return True
     real_delete, storage.delete = storage.delete, fake_delete
     try:
-        r = c.post("/new", data={"name": "Twice", "phone": "9111111111", "garments": "entered twice",
+        r = c.post("/new", data={"measurement_source": "on_file", "name": "Twice", "phone": "9111111111", "garments": "entered twice",
                    "promised_date": due, "fabric": "customer", "advance_paid": "0"},
                    follow_redirects=False)
         dup = r.headers["location"].split("?")[0].rsplit("/", 1)[-1]

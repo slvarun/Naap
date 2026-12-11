@@ -1,6 +1,6 @@
 """The owner's live board, and the one entry point that sends each role home.
 
-    places.py   the four places, how orders sort into them, their alerts
+    places.py   the three places, how orders sort into them, their alerts
     tape.py     the tape across In work, and its day headings
     queries.py  what the board reads from the database, and the find box
 """
@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from ...auth import ANY_ROLE, require
 from ...web import shop_today, templates
 from . import queries
-from .places import COLLECTED_DAYS, PLACES, alerts, by_person, sort_out
+from .places import COLLECTED_DAYS, PLACES, alerts, sort_out
 from .tape import day_groups, tape
 
 router = APIRouter()
@@ -30,13 +30,12 @@ async def home(request: Request, v: str = "work", q: str = ""):
 async def board(request: Request, who: dict, v: str, q: str):
     view = v if v in dict(PLACES) else "work"
     today = shop_today()
-    work, ready, away = sort_out(await queries.unfinished(today))
+    work, ready = sort_out(await queries.unfinished(today))
     collected = await queries.collected(COLLECTED_DAYS)
 
     ctx = {"request": request, "who": who, "view": view, "places": PLACES,
-           "counts": {"work": len(work), "ready": len(ready), "away": len(away),
-                      "collected": len(collected)},
-           "alerts": alerts(work, ready, away, collected, today),
+           "counts": {"work": len(work), "ready": len(ready), "collected": len(collected)},
+           "alerts": alerts(work, ready, collected, today),
            "q": q.strip(), "today": today, "collected_days": COLLECTED_DAYS}
     if ctx["q"]:
         rows = await queries.find(ctx["q"], today)
@@ -47,9 +46,6 @@ async def board(request: Request, who: dict, v: str, q: str):
     elif view == "ready":
         ctx.update(ready=ready)
         rows = ready
-    elif view == "away":
-        ctx.update(people=by_person(away))
-        rows = away
     else:
         ctx.update(collected=collected)
         rows = collected

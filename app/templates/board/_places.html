@@ -1,6 +1,6 @@
-{#- The shop's four places. A sidebar on a wide screen, a strip of four on a
+{#- The shop's three places. A sidebar on a wide screen, a strip of three on a
     phone. Each says how many, and what needs looking at there. Also the
-    cutting master's four (home="/cutting"): the first place is the page itself. -#}
+    cutting master's three (home="/cutting"): the first place is the page itself. -#}
 {% set home = home or '/' %}
 <aside class="places">
   <nav aria-label="Where the orders are">
@@ -17,7 +17,7 @@
   <form class="find" action="{{ home }}" role="search">
     <label for="find">Find an order</label>
     <div class="find-row">
-      <input id="find" type="search" name="q" value="{{ q }}" placeholder="{{ find_hint or 'Number, name or phone' }}" autocomplete="off" enterkeyhint="search">
+      <input id="find" type="search" name="q" value="{{ q }}" placeholder="{{ find_hint or 'Order no., name or phone' }}" autocomplete="off" enterkeyhint="search">
       <button class="small quiet">Find</button>
     </div>
   </form>

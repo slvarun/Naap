@@ -30,7 +30,7 @@ def run(c, check, s):
         "('slips/page1.jpg', 'slips/page2.jpg')", new_oid) == 2)
     query("delete from measurement_slips where order_id = $1::uuid", new_oid)  # the checks below add their own
 
-    r = c.post("/new", data={"customer_id": str(priya), "name": "Priya", "phone": "9876543210",
+    r = c.post("/new", data={"measurement_source": "on_file", "customer_id": str(priya), "name": "Priya", "phone": "9876543210",
                "garments": "page loaded before the update", "promised_date": due, "fabric": "customer",
                "advance_paid": "0", "received_kinds": ["fabric", "lining"]},
                files=[("received_photos", ("old-a.jpg", jpg[1], jpg[2])),

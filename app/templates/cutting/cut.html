@@ -36,7 +36,6 @@
       <div class="acts">
         <form method="post" action="/orders/{{ r.id }}/cut"><button class="small">Mark cut</button></form>
         <a class="btn small quiet" href="/cutting/orders/{{ r.id }}">Open order</a>
-        {{ k.away_button(r) }}
       </div>
     {% endcall %}
   {% endfor %}

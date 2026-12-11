@@ -6,7 +6,6 @@ it is what happens when someone types the URL directly.
 Starts from an empty test database and puts in exactly the people and
 orders below, so every check is about known data.
 """
-import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -118,7 +117,7 @@ with TestClient(app, base_url="https://testserver") as c:
         r = c.get(path, follow_redirects=False)
         check(f"cutter blocked from {path.split('?')[0]}",
               r.status_code == 303 and r.headers.get("location") == "/", r.status_code)
-    for v in ("assign", "away", "stitching"):
+    for v in ("assign", "stitching"):
         r = c.get(f"/cutting?v={v}")
         check(f"his '{v}' place opens, first names only, no phone or money",
               r.status_code == 200 and "Reddy" not in r.text and "9876543210" not in r.text
@@ -129,6 +128,20 @@ with TestClient(app, base_url="https://testserver") as c:
     check("find never matches a surname he can't see", "0 for" in r.text and "Priya" not in r.text)
     r = c.get("/cutting?q=98765")
     check("find never matches a phone number", "0 for" in r.text)
+    r = c.get("/cutting", params={"q": ONO})
+    check("find by order number gives that order alone",
+          "1 for" in r.text and f"/cutting/orders/{OID}" in r.text)
+    r = c.get("/cutting", params={"q": ONO.split("-")[1]})
+    check("the number without B- works too", "1 for" in r.text and f"/cutting/orders/{OID}" in r.text)
+    fid = str(query("""insert into orders (order_no, customer_id, garments, promised_date, total_amount)
+                       select next_order_no(), id, 'finished kurta', current_date, 900
+                       from customers where name = 'Mrs Rao' returning id"""))
+    query("update orders set status = 'done' where id = $1::uuid", fid)
+    fno = query("select order_no from orders where id = $1::uuid", fid)
+    r = c.get("/cutting", params={"q": fno})
+    check("he can find a finished order by its number, still without money or phone",
+          f"/cutting/orders/{fid}" in r.text and "finished" in r.text
+          and "₹" not in r.text and "9848012345" not in r.text and "Rao" not in r.text)
     link = f"/cutting/orders/{OID}"
     check("the order is waiting to be cut", link in c.get("/cutting").text)
     r = c.post(f"/orders/{OID}/cut", follow_redirects=False)
@@ -182,21 +195,17 @@ with TestClient(app, base_url="https://testserver") as c:
 
     r = c.post(f"/orders/{MINE}/status", data={"status": "collected"}, follow_redirects=False)
     check("worker cannot mark collected", r.headers.get("location") == "/mine")
-    r = c.post(f"/orders/{MINE}/offsite", data={"off": "1"}, follow_redirects=False)
-    check("worker cannot send things off-site", r.headers.get("location") == "/")
-
-    print("\noff-site, cutting master")
+    print("\nno taking work out of the shop: the cut pieces come back next morning")
     c.get("/logout"); login(c, "Suresh", "2222")
     r = c.post(f"/orders/{THEIRS}/offsite", data={"off": "1"}, follow_redirects=False)
-    check("cutter can take work away", r.status_code == 303)
+    check("the old 'Taking it with me' address is gone", r.status_code in (404, 405), r.status_code)
+    r = c.get("/cutting")
+    check("his screen offers no such button and no Away place",
+          "Taking it with me" not in r.text and "?v=away" not in r.text)
     c.get("/logout"); login(c, "", "ownerpass")
-    r = c.get("/?v=away")
-    check("owner board shows what left the building, by who has it",
-          "With Razia" in r.text and query("select order_no from orders where id = $1::uuid", THEIRS) in r.text)
-    check("and the strip counts it",
-          re.search(r'<span class="n num">1</span>\s*<span class="l">Away</span>', r.text) is not None)
     r = c.get("/")
-    check("an order away still shows under In work, tagged", "away from shop" in r.text)
+    check("the owner's board has no Away place either",
+          "?v=away" not in r.text and "away from shop" not in r.text)
 
     print("\nbad credentials")
     r = login(c, "Padma", "9999")

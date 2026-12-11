@@ -21,7 +21,7 @@
     {% if o.trial_date %}<dt>Trial</dt><dd>{{ o.trial_date.strftime('%A %d %B') }}</dd>{% endif %}
     <dt>Fabric</dt><dd>{{ fabric }}</dd>
     <dt>Cut</dt><dd>{% if o.cut_at %}{{ o.cut_at | clock }}{% else %}Not yet{% endif %}</dd>
-    <dt>With</dt><dd>{{ o.with_whom or 'Nobody yet' }}{% if o.off_site %}, away from the shop{% endif %}</dd>
+    <dt>With</dt><dd>{{ o.with_whom or 'Nobody yet' }}</dd>
     <dt>Order taken</dt><dd>{{ o.created_at | clock }}</dd>
   </dl>
   {% if stale_measurement %}
@@ -44,13 +44,13 @@
   {% if o.cut_at %}
   <label for="assigned_to" style="margin:16px 0 0">Who will stitch it</label>
   <form method="post" action="/orders/{{ o.id }}/assign" class="inline">
-    <select id="assigned_to" name="assigned_to">
+    <select id="assigned_to" name="assigned_to" data-save-on-pick>
       <option value="">Not assigned</option>
       {% for w in staff %}
       <option value="{{ w.id }}" {% if o.assigned_to == w.id %}selected{% endif %}>{{ w.name }}</option>
       {% endfor %}
     </select>
-    <button class="quiet">Assign</button>
+    <noscript><button class="quiet">Assign</button></noscript>
   </form>
   {% else %}
   {#- A tailor can't start on cloth that isn't cut: the picker comes after Mark cut. -#}
@@ -62,10 +62,6 @@
     {% if not o.cut_at %}
     <form method="post" action="/orders/{{ o.id }}/cut"><button class="small">Mark cut</button></form>
     {% endif %}
-    <form method="post" action="/orders/{{ o.id }}/offsite">
-      <input type="hidden" name="off" value="{% if o.off_site %}0{% else %}1{% endif %}">
-      <button class="small quiet">{% if o.off_site %}Back at the shop{% else %}Taking it with me{% endif %}</button>
-    </form>
   </div>
 </section>
 

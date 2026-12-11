@@ -1,5 +1,5 @@
 """Quick changes to one order from the counter or the cutting table: status,
-who is making it, payment, giving back their things, away from the shop."""
+who is making it, payment, giving back their things."""
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -86,17 +86,3 @@ async def mark_returned(request: Request, oid: str, item_id: str):
         item_id, oid,
     )
     return RedirectResponse(f"/orders/{oid}", status_code=303)
-
-
-@router.post("/orders/{oid}/offsite")
-async def toggle_offsite(request: Request, oid: str, off: str = Form("1")):
-    require(request, *OWNER_CUTTER)
-    going_out = off == "1"
-    await db.execute(
-        """update orders
-              set off_site = $2,
-                  off_site_since = case when $2 then coalesce(off_site_since, now()) else null end
-            where id = $1""",
-        oid, going_out,
-    )
-    return RedirectResponse(request.headers.get("referer", "/cutting"), status_code=303)

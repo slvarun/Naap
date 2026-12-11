@@ -46,26 +46,26 @@ STAFF = [("Suresh", "cutting_master", "2222"), ("Padma", "worker", "3333"),
          ("Razia", "worker", "4444")]
 
 # name, phone, garments, fabric, days until promised, status, payment,
-# advance, total, assigned to, cut?, off-site?, things handed over
+# advance, total, assigned to, cut?, things handed over
 ORDERS = [
     ("Lakshmi Prasanna", "9000000001", "2 blouses, princess cut", "customer", -3,
-     "not_done", "part_paid", "300", "900", "Padma", True, False, ["fabric", "reference blouse"]),
+     "not_done", "part_paid", "300", "900", "Padma", True, ["fabric", "reference blouse"]),
     ("Fatima Begum", "9000000002", "salwar suit with piping", "shop", -1,
-     "not_done", "part_paid", "500", "1400", None, False, False, []),
+     "not_done", "part_paid", "500", "1400", None, False, []),
     ("Anjali Sharma", "9000000003", "lehenga with can-can", "both", 1,
-     "not_done", "part_paid", "2000", "5500", "Suresh", True, True, ["lehenga fabric", "dupatta"]),
+     "not_done", "part_paid", "2000", "5500", "Suresh", True, ["lehenga fabric", "dupatta"]),
     ("Swathi Reddy", "9000000004", "kurta alteration, take in 1 inch", "customer", 2,
-     "not_done", "unpaid", "0", "250", "Padma", False, False, ["kurta"]),
+     "not_done", "unpaid", "0", "250", "Padma", False, ["kurta"]),
     ("Meena Kumari", "9000000005", "3 blouses with boat neck", "customer", 6,
-     "not_done", "part_paid", "500", "1650", "Razia", False, False, ["fabric"]),
+     "not_done", "part_paid", "500", "1650", "Razia", False, ["fabric"]),
     ("Sravani Rao", "9000000006", "pattu langa for daughter", "customer", 9,
-     "not_done", "unpaid", "0", "1800", None, False, False, ["pattu fabric"]),
+     "not_done", "unpaid", "0", "1800", None, False, ["pattu fabric"]),
     ("Priya Reddy", "9000000007", "saree falls and pico", "customer", 0,
-     "done", "part_paid", "100", "300", "Razia", True, False, ["saree"]),
+     "done", "part_paid", "100", "300", "Razia", True, ["saree"]),
     ("Kavya Reddy", "9000000007", "half-saree", "customer", -5,
-     "collected", "part_paid", "1000", "2800", "Padma", True, False, ["fabric"]),
+     "collected", "part_paid", "1000", "2800", "Padma", True, ["fabric"]),
     ("Rukhsana Khan", "9000000008", "anarkali", "shop", -9,
-     "collected", "settled", "3200", "3200", "Razia", True, False, []),
+     "collected", "settled", "3200", "3200", "Razia", True, []),
 ]
 
 
@@ -103,7 +103,7 @@ async def add(c) -> None:
                 "returning id", P + name, role, hash_pin(pin))
         customers = {}
         for (cname, phone, garments, fabric, days, status, payment, adv, total,
-             who, cut, away, handed) in ORDERS:
+             who, cut, handed) in ORDERS:
             cid = customers.get(cname) or await c.fetchval(
                 "insert into customers (name, phone, notes) values ($1, $2, $3) returning id",
                 P + cname, phone, "demo data — scripts/demo.py remove")
@@ -111,14 +111,13 @@ async def add(c) -> None:
             oid = await c.fetchval(
                 """insert into orders (order_no, customer_id, garments, fabric, promised_date,
                        payment, advance_paid, total_amount, assigned_to, with_whom,
-                       cut_at, cut_by, off_site, off_site_since, created_at)
+                       cut_at, cut_by, created_at)
                    values (next_order_no(), $1, $2, $3::fabric_source, $4, $5::payment_state,
-                           $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                           $6, $7, $8, $9, $10, $11, $12)
                    returning id""",
                 cid, garments, fabric, today + timedelta(days=days), payment,
                 Decimal(adv), Decimal(total), staff.get(who), P + who if who else None,
                 now - timedelta(days=2) if cut else None, staff["Suresh"] if cut else None,
-                away, now - timedelta(days=3) if away else None,
                 now - timedelta(days=10 - min(days, 9)))
             for kind in handed:
                 await c.execute("insert into received_items (order_id, kind, returned_at) "

@@ -5,7 +5,7 @@ one order in full through the cutting_order view (005).
 Does not see: money, phone numbers, surnames, the customer list, or the
 owner's edit notes (they can name money and phone numbers).
 
-    screen.py   his list, in four places: To cut, To assign, Away, Stitching
+    screen.py   his list, in three places: To cut, To assign, Stitching
     order.py    one order in full, without money
     actions.py  mark cut, give to a tailor
 """

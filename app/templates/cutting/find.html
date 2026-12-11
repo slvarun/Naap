@@ -15,10 +15,11 @@
       </div>
       <div class="line2"><span class="what">{{ r.garments }}</span>
         <span class="tags">
-          {% if not r.cut_at %}<span class="tag">to cut</span>
+          {% if r.status == 'done' %}<span class="tag ready">finished</span>
+          {% elif r.status == 'collected' %}<span class="tag">collected</span>
+          {% elif not r.cut_at %}<span class="tag">to cut</span>
           {% elif not r.assigned_to %}<span class="tag warn">cut, needs a tailor</span>
           {% else %}<span class="tag ready">with {{ r.tailor or r.with_whom }}</span>{% endif %}
-          {% if r.off_site %}<span class="tag soon">away from shop</span>{% endif %}
         </span>
       </div>
     </a>
@@ -26,5 +27,5 @@
 {% endfor %}
 </ul>
 {% else %}
-<p class="empty">No order being made matches “{{ q }}”. Try the order number, the first name, or what's being made.</p>
+<p class="empty">Nothing matches “{{ q }}”. Try the order number (like B-24 or just 24), the first name, or what's being made.</p>
 {% endif %}

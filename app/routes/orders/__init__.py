@@ -2,7 +2,7 @@
 
     detail.py   the owner's order page
     photos.py   every photo of one order, for the board's viewer
-    actions.py  quick changes: status, tailor, payment, given back, away
+    actions.py  quick changes: status, tailor, payment, given back
     notes.py    notes and photos from the owner or the cutting master
     edit.py     the Edit order page and its save (edit_save.py does the work)
     delete.py   deleting an order taken by mistake

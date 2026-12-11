@@ -23,7 +23,6 @@
         <span class="what">Ready by {{ r.promised_date.strftime('%A %d %b') }}</span>
         <span class="tags">
           {% if r.is_cut %}<span class="tag ready">cut</span>{% else %}<span class="tag warn">not cut yet</span>{% endif %}
-          {% if r.off_site %}<span class="tag soon">away from shop</span>{% endif %}
         </span>
       </div>
       <form method="post" action="/orders/{{ r.id }}/status" class="acts">

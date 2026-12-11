@@ -17,7 +17,7 @@ runs against the LIVE Supabase database: every click is real data.
 Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
 throwaway Postgres. They REFUSE any non-local host and refuse to empty any
 database not named `*_test`. Never point them at Supabase. Suites:
-`tests.smoke_test` (125), `tests.perm_test` (96), `tests.login_test` (57),
+`tests.smoke_test` (134), `tests.perm_test` (96), `tests.login_test` (57),
 `tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
@@ -46,17 +46,26 @@ Every photo field takes up to 10 photos (`_photo.html` + `photo.js`: one
 A thing left with us, or a note, keeps its photos in `received_item_photos` /
 `order_note_photos` (006); `received_items.photo_key` and
 `order_notes.photo_key` are legacy, unread, kept so the previous deploy works.
-The owner's board is four places (`routes/board/`): In work (with the tape, grouped
-by day), Ready, Away (by who has it; overlaps In work on purpose), Collected
-(last 30 days), plus a find box over every order. It reads `orders` directly:
-`live_orders` was made with `o.*` in 001, and Postgres froze its columns then,
-so it has no `assigned_to`/`off_site`.
-The cutting master's screen is his four places (`routes/cutting/screen.py`):
-To cut (the tape, with slips), To assign, Away, Stitching, plus a find box
-that matches only what `cutting_order` shows him (never a surname or phone).
+The owner's board is three places (`routes/board/`): In work (with the tape,
+grouped by day), Ready, Collected (last 30 days), plus a find box over every
+order. It reads `orders` directly: `live_orders` was made with `o.*` in 001,
+and Postgres froze its columns then, so it has no `assigned_to`.
+The cutting master's screen is his three places (`routes/cutting/screen.py`):
+To cut (the tape, with slips), To assign, Stitching, plus a find box that
+matches only what `cutting_order` shows him (never a surname or phone).
 It reuses the board's sidebar (`board/_places.html`, `home="/cutting"`).
 A tailor is chosen only once an order is cut: `/orders/{id}/assign` refuses
-otherwise (taking a tailor off is always allowed). Dates on the board use `shop_today()`
+otherwise (taking a tailor off is always allowed). Picking from the list
+saves it (`data-save-on-pick` in forms.js); there is no Assign button.
+Find: an order number ("B-24", "b24", "#24", "24") finds that order alone,
+any status; four or more bare digits also search phones (owner only), with
+the order first (`helpers.order_no_in`).
+No work leaves the shop: the cut pieces come back next morning, so there is
+no "taking it with me", no Away place. `orders.off_site`/`off_site_since`
+(003) are legacy, unread, kept so the previous deploy works.
+A new order needs a photo of the slip when measured from the customer; not
+when measured from a garment they brought or already on file
+(`intake.SLIP_NOT_NEEDED`, `slip-rule.js`). Dates on the board use `shop_today()`
 (IST), not `current_date` (UTC on Supabase) or `date.today()` (UTC on Render).
 Tests count days with `shop_today()` too: CI runs on UTC, and between midnight
 and 5:30 IST `date.today()` there is a day behind the app.
@@ -102,7 +111,6 @@ a template bug cannot leak what the view does not select.
 | Measurement slips | yes | yes | no |
 | Customer name | full | first name only | none |
 | Status changes | any | any | own orders only, never `collected` |
-| Off-site toggle | yes | yes | no |
 | One order in full (`/cutting/orders/{id}`, no money) | yes | yes | no |
 | Notes and photos on an order | add, read | add, read | no |
 

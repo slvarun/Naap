@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block brand %}Cutting{% endblock %}{% block title %}{{ dict(places).get(view, 'Find') }}{% endblock %}{% block body %}
-{#- The cutting master's four places (routes/cutting/screen.py), laid out like
-    the owner's board: a strip of four on a phone, a sidebar on a wide screen. -#}
+{#- The cutting master's three places (routes/cutting/screen.py), laid out like
+    the owner's board: a strip of three on a phone, a sidebar on a wide screen. -#}
 <div class="board cutting">
 {% include "board/_places.html" %}
 <div class="view">

@@ -4,7 +4,7 @@
 {% if collected %}
 <ul class="list">
 {% for o in collected %}
-  {% call b.row(o, (o.collected_at|shop_day).strftime('%d %b').lstrip('0'), 'faded' if not ((o.balance and o.balance > 0) or o.items_to_return) else '') %}{{ b.tags(o, tailor=false, away=false, money=true) }}{% endcall %}
+  {% call b.row(o, (o.collected_at|shop_day).strftime('%d %b').lstrip('0'), 'faded' if not ((o.balance and o.balance > 0) or o.items_to_return) else '') %}{{ b.tags(o, tailor=false, money=true) }}{% endcall %}
 {% endfor %}
 </ul>
 {% else %}

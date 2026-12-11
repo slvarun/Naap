@@ -38,12 +38,11 @@
 
 {% macro days(n) %}{{ n }} day{{ '' if n == 1 else 's' }}{% endmacro %}
 
-{% macro tags(o, tailor=true, away=true, money=false) %}
+{% macro tags(o, tailor=true, money=false) %}
   {% set owed = money and o.balance and o.balance > 0 %}
-  {% if (tailor and o.with_whom) or (away and o.off_site) or o.items_to_return or owed %}
+  {% if (tailor and o.with_whom) or o.items_to_return or owed %}
   <span class="tags">
     {% if tailor and o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
-    {% if away and o.off_site %}<span class="tag soon">away from shop</span>{% endif %}
     {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} of theirs to return</span>{% endif %}
     {% if owed %}<span class="tag due">{{ o.balance|rupees }} to pay</span>{% endif %}
   </span>

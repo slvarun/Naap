@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% from "_photo.html" import photo %}{% block title %}New order{% endblock %}{% block body %}
-<form method="post" action="/new" enctype="multipart/form-data" data-draft>
+<form method="post" action="/new" enctype="multipart/form-data" data-draft data-slip-rule>
   <input type="hidden" name="intake_token" value="{{ intake_token }}">
   <h1 style="margin-bottom:18px">New order</h1>
   <div class="draft-note" data-draft-note hidden></div>
@@ -52,8 +52,8 @@
 
   <fieldset class="panel">
     <legend>Measurement slip</legend>
-    <p class="note">Write it on paper as usual, then photograph the whole slip, flat and in frame. A slip on two pages: one photo of each.</p>
-    {{ photo("slip", shrink=false) }}
+    {#- Where the measurements come from decides whether a photo is needed
+        (slip-rule.js; intake.py checks it too). -#}
     <label>Measured from
       <select name="measurement_source">
         <option value="customer">The customer</option>
@@ -61,6 +61,9 @@
         <option value="on_file">Already on file</option>
       </select>
     </label>
+    <p class="note" data-slip-need>Write it on paper as usual, then photograph the whole slip, flat and in frame. A slip on two pages: one photo of each.</p>
+    <p class="err" data-slip-missing hidden>Add a photo of the measurement slip before saving.</p>
+    {{ photo("slip", shrink=false) }}
     <label>Note <span class="opt">optional</span>
       <input name="measurement_note" placeholder="e.g. from sample blouse" autocomplete="off"></label>
   </fieldset>
@@ -89,4 +92,4 @@
   <button type="submit">Save order</button>
 </form>
 {% endblock %}
-{% block scripts %}<script src="/static/suggest.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/static/suggest.js" defer></script><script src="/static/slip-rule.js" defer></script>{% endblock %}

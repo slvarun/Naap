@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}{% block body %}
+{#- A save refused because something is missing. The draft of a new order
+    stays on the phone (draft.js drops it only on ?saved=1), so going back
+    loses nothing. -#}
+<h1>{{ title }}</h1>
+<p class="err">{{ message }}</p>
+<a class="btn" href="/new">Back to the order</a>
+{% endblock %}

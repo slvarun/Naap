@@ -1,19 +1,20 @@
 """What the board reads from the database.
 
 Not live_orders: that view was made with o.* in 001, and Postgres fixes a
-view's columns when it is created, so it has never had assigned_to, off_site
-or off_site_since. The same computed columns, from the table. `today` is the
+view's columns when it is created, so it has never had assigned_to. The same
+computed columns, from the table. `today` is the
 shop's day (IST), never the database's current_date (UTC).
 """
 import re
 from datetime import date
 
 from ... import db
+from ...helpers import order_no_in
 from ..customers import _like
 
 
 async def unfinished(today: date):
-    """Every order not yet collected: In work, Ready and Away come from these."""
+    """Every order not yet collected: In work and Ready come from these."""
     return await db.fetch(
         """select o.*, c.name as customer_name, s.name as staff_name,
                   (o.promised_date - $1::date) as days_left,
@@ -57,13 +58,17 @@ async def collected(days: int):
 
 async def find(q: str, today: date):
     """Any order, in any place, by its number, the customer's name or phone,
-    or what is being made. Newest promise first; finished ones last."""
+    or what is being made. An order number finds that order (first, or alone:
+    see order_no_in). Then newest promise first; finished ones last."""
     t = q.strip()
+    no, only = order_no_in(t)
     digits = re.sub(r"\D", "", t)
     like = f"%{_like(t)}%"
+    if only:
+        like, digits = "", ""  # nothing but the exact number below
     return await db.fetch(
         """
-        select o.id, o.order_no, o.garments, o.status, o.off_site, o.with_whom,
+        select o.id, o.order_no, o.garments, o.status, o.with_whom,
                c.name as customer_name,
                (o.promised_date - $3::date) as days_left,
                (o.status = 'not_done' and o.promised_date < $3::date) as overdue,
@@ -71,13 +76,13 @@ async def find(q: str, today: date):
                     and $3::date + 2) as due_soon,
                0 as items_to_return
         from orders o join customers c on c.id = o.customer_id
-        where o.order_no ilike $1 or upper(o.order_no) = 'B-' || $2
-           or c.name ilike $1 or o.garments ilike $1
+        where upper(o.order_no) = $4
+           or ($1 <> '' and (o.order_no ilike $1 or c.name ilike $1 or o.garments ilike $1))
            or (length($2) >= 4 and c.phone like '%' || $2 || '%')
-        order by (o.status = 'collected'), o.promised_date desc
+        order by (upper(o.order_no) = $4) desc, (o.status = 'collected'), o.promised_date desc
         limit 40
         """,
-        like, digits, today,
+        like, digits, today, no or ""
     )
 
 

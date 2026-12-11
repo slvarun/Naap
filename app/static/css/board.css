@@ -1,13 +1,14 @@
 /* ===================================================== the board's places
-   Four places a garment can be: In work, Ready, Away, Collected. On a phone
-   they are a strip of four under the header; from 960px a sidebar. The tape
+   Three places a garment can be: In work, Ready, Collected (and the cutting
+   master's three). On a phone a strip of three under the header; from 960px
+   a sidebar. The tape
    stays the one loud thing, and only appears where due dates matter. */
 main:has(.board){max-width:1080px}
 /* the header lines up with the wider board, not the 640px form column */
 @media (min-width:960px){body:has(.board) .bar,body:has(.board) .tabs{max-width:1080px}}
 .board{min-width:0}
 .places{margin:0 0 16px}
-.places ul{list-style:none;margin:0;padding:4px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+.places ul{list-style:none;margin:0;padding:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
   background:var(--silk-soft);border-radius:14px}
 .places a{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 2px 9px;
   border-radius:10px;color:var(--silk-deep);text-decoration:none;text-align:center}
@@ -63,5 +64,3 @@ main:has(.board){max-width:1080px}
 /* the cutting master's screen: the same four-place frame, rows that hold forms */
 .cutting .assign-row{margin-top:10px}
 .cutting .assign-row select{flex:1;min-width:0}
-.cutting .away-say{margin:6px 0 0;font-size:15px;color:var(--dim)}
-.cutting .away-say.late{color:var(--late);font-weight:600}

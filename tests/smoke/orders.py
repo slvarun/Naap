@@ -3,6 +3,7 @@ import re
 from datetime import timedelta
 
 from app.web import shop_today
+from tests.common import query
 
 
 def run(c, check, s):
@@ -41,6 +42,24 @@ def run(c, check, s):
           and "built-in method" not in r.text)
     check("blank received row skipped", r.text.count("reference garment") >= 1)
 
+    print("\nthe slip photo: needed when measured from the customer")
+    before = query("select count(*) from orders")
+    r = c.post("/new", data={"name": "No Slip", "phone": "9222200001", "garments": "1 blouse",
+                             "promised_date": due, "fabric": "customer", "advance_paid": "0",
+                             "measurement_source": "customer"}, follow_redirects=False)
+    check("measured from the customer, no photo: not saved, and says why",
+          r.status_code == 400 and "measurement slip" in r.text
+          and query("select count(*) from orders") == before)
+    r = c.post("/new", data={"name": "Sample Brought", "phone": "9222200002", "garments": "1 blouse",
+                             "promised_date": due, "fabric": "customer", "advance_paid": "0",
+                             "measurement_source": "sample_garment"}, follow_redirects=False)
+    check("measured from a garment they brought: saved without a photo",
+          r.status_code == 303 and query("select count(*) from orders") == before + 1)
+    r = c.get("/new")
+    check("the form asks where the measurements come from before the photo",
+          r.text.index('name="measurement_source"') < r.text.index('name="slip"')
+          and "data-slip-rule" in r.text)
+
     print("\nboard and due-soon logic")
     r = c.get("/")
     check("order on board", no in r.text and "Priya" in r.text)
@@ -49,6 +68,18 @@ def run(c, check, s):
           'id="d1"' in r.text and 'href="#d1"' in r.text and "Tomorrow," in r.text)
     check("In work is the place shown first", 'href="/" aria-current="page"' in r.text)
     check("tailor label shown", "Padma" in r.text)
+
+    print("\nfind by order number")
+    rows = lambda html: html.split('class="view"')[1].count('<li class="row')  # noqa: E731
+    n = no.split("-")[1]
+    for typed in (no, no.lower().replace("-", ""), "#" + n, n):
+        r = c.get("/", params={"q": typed})
+        check(f"'{typed}' finds {no} and only it", rows(r.text) == 1 and f'<span class="no">{no}</span>' in r.text)
+    r = c.get("/", params={"q": "Priya"})
+    check("a name still finds by name", rows(r.text) >= 1 and no in r.text)
+    r = c.get("/", params={"q": "B-99999"})
+    check("an order number that doesn't exist finds nothing, and says how to search",
+          rows(r.text) == 0 and "like B-24 or just 24" in r.text)
 
     print("\nstatus")
     r = c.post(f"/orders/{oid}/status", data={"status": "done"}, follow_redirects=False)

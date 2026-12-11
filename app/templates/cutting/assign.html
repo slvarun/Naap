@@ -5,11 +5,12 @@
 {% for r in rows %}
   {% call k.row(r) %}
     <form method="post" action="/orders/{{ r.id }}/assign" class="inline assign-row">
-      <select name="assigned_to" aria-label="Who will stitch {{ r.order_no }}" required>
-        <option value="">Choose a tailor</option>
+      {#- Saved as soon as a tailor is picked (forms.js, data-save-on-pick). -#}
+      <select name="assigned_to" aria-label="Who will stitch {{ r.order_no }}" required data-save-on-pick>
+        <option value="" disabled selected>Choose a tailor</option>
         {% for w in staff %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
       </select>
-      <button class="small">Assign</button>
+      <noscript><button class="small">Assign</button></noscript>
     </form>
   {% endcall %}
 {% endfor %}

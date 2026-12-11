@@ -12,8 +12,7 @@
           <span class="who">{{ r.customer_first_name }}</span>
           <span class="when">{{ due(r) }}</span>
         </div>
-        <div class="line2"><span class="what">{{ r.garments }}</span>
-          {% if r.off_site %}<span class="tags"><span class="tag soon">away from shop</span></span>{% endif %}</div>
+        <div class="line2"><span class="what">{{ r.garments }}</span></div>
       </a>
     </li>
   {% endfor %}

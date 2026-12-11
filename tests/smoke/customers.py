@@ -11,7 +11,7 @@ def run(c, check, s):
     check("found by name, case-insensitive", "Priya" in r.text)
 
     print("\nshared phone number")
-    r = c.post("/new", data={
+    r = c.post("/new", data={"measurement_source": "on_file", 
         "name": "Lakshmi", "phone": "9876543210", "garments": "kurta",
         "promised_date": due, "fabric": "shop", "advance_paid": "0",
         "received_kinds": [],
@@ -40,7 +40,7 @@ def run(c, check, s):
     print("\nordering for a customer picked from the suggestions")
     priya = query("select id from customers where name = 'Priya'")
     before = query("select count(*) from customers")
-    r = c.post("/new", data={
+    r = c.post("/new", data={"measurement_source": "on_file", 
         "customer_id": str(priya), "customer_label": "{}", "name": "Priya",
         "phone": "9876543210", "garments": "one more blouse", "promised_date": due,
         "fabric": "customer", "advance_paid": "0", "received_kinds": ["fabric"],
@@ -50,7 +50,7 @@ def run(c, check, s):
           query("select count(*) from customers") == before)
     check("the order is theirs", query(
         "select count(*) from orders where customer_id = $1", priya) == 2)
-    r = c.post("/new", data={
+    r = c.post("/new", data={"measurement_source": "on_file", 
         "customer_id": "not-a-real-id", "name": "Kavya", "phone": "9000000001",
         "garments": "blouse", "promised_date": due, "fabric": "customer", "advance_paid": "0",
     }, follow_redirects=False)

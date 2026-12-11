@@ -29,27 +29,27 @@ STAFF = [("Amma", "owner", "1111"), ("Suresh", "cutting_master", "2222"),
          ("Padma", "worker", "3333"), ("Razia", "worker", "4444")]
 
 # name, phone, garments, fabric, days until promised, status, payment,
-# advance, total, assigned to, cut?, off-site?, things handed over
+# advance, total, assigned to, cut?, things handed over
 ORDERS = [
     ("Lakshmi Prasanna", "9848022338", "2 blouses, princess cut", "customer", -2,
-     "not_done", "part_paid", "300", "900", "Padma", True, False,
+     "not_done", "part_paid", "300", "900", "Padma", True,
      ["fabric", "reference blouse"]),
     ("Fatima Begum", "9000112233", "salwar suit", "shop", -1,
-     "not_done", "part_paid", "500", "1200", None, False, False, []),
+     "not_done", "part_paid", "500", "1200", None, False, []),
     ("Anjali Sharma", "9963445566", "lehenga with can-can", "both", 1,
-     "not_done", "part_paid", "2000", "5500", "Suresh", True, True,
+     "not_done", "part_paid", "2000", "5500", "Suresh", True,
      ["lehenga fabric", "dupatta"]),
     ("Swathi Reddy", "9701234567", "kurta alteration — take in 1 inch", "customer", 2,
-     "not_done", "unpaid", "0", "250", "Padma", False, False, ["kurta"]),
+     "not_done", "unpaid", "0", "250", "Padma", False, ["kurta"]),
     ("Meena Kumari", "9848011223", "3 blouses", "customer", 6,
-     "not_done", "part_paid", "500", "1500", "Razia", False, False, ["fabric"]),
+     "not_done", "part_paid", "500", "1500", "Razia", False, ["fabric"]),
     # mother and daughter on one phone number
     ("Priya Reddy", "9876543210", "saree falls and pico", "customer", 0,
-     "done", "part_paid", "100", "300", "Razia", True, False, ["saree"]),
+     "done", "part_paid", "100", "300", "Razia", True, ["saree"]),
     ("Kavya Reddy", "9876543210", "half-saree", "customer", -5,
-     "collected", "part_paid", "1000", "2800", "Padma", True, False, ["fabric"]),
+     "collected", "part_paid", "1000", "2800", "Padma", True, ["fabric"]),
     ("Rukhsana Khan", "9123456780", "anarkali", "shop", -9,
-     "collected", "settled", "3200", "3200", "Razia", True, False, []),
+     "collected", "settled", "3200", "3200", "Razia", True, []),
 ]
 
 
@@ -77,7 +77,7 @@ async def seed(dsn: str, reset: bool) -> None:
 
             customers = {}
             for (cname, phone, garments, fabric, days, status, payment, adv, total,
-                 who, cut, away, handed) in ORDERS:
+                 who, cut, handed) in ORDERS:
                 cid = customers.get(cname) or await conn.fetchval(
                     "insert into customers (name, phone) values ($1, $2) returning id",
                     cname, phone)
@@ -85,16 +85,14 @@ async def seed(dsn: str, reset: bool) -> None:
                 oid = await conn.fetchval(
                     """insert into orders (order_no, customer_id, garments, fabric,
                            promised_date, payment, advance_paid, total_amount,
-                           assigned_to, with_whom, cut_at, cut_by,
-                           off_site, off_site_since, created_at)
+                           assigned_to, with_whom, cut_at, cut_by, created_at)
                        values (next_order_no(), $1, $2, $3::fabric_source, $4,
-                               $5::payment_state, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                               $5::payment_state, $6, $7, $8, $9, $10, $11, $12)
                        returning id""",
                     cid, garments, fabric, today + timedelta(days=days), payment,
                     Decimal(adv), Decimal(total), staff.get(who), who,
                     now - timedelta(days=2) if cut else None,
                     staff["Suresh"] if cut else None,
-                    away, now - timedelta(days=3) if away else None,
                     now - timedelta(days=10 - min(days, 9)),
                 )
                 for kind in handed:

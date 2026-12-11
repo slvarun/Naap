@@ -26,6 +26,22 @@
     }, 0);
   });
 
+  // A list that saves as soon as something is picked (choosing a tailor):
+  // no separate button to tap. Without this script, a button in <noscript>.
+  document.addEventListener("change", function (e) {
+    var s = e.target;
+    if (!s.matches || !s.matches("select[data-save-on-pick]") || !s.form) return;
+    if (s.form.requestSubmit) s.form.requestSubmit(); else s.form.submit();
+    var note = s.form.querySelector(".picked-note");
+    if (!note) {
+      note = document.createElement("span");
+      note.className = "picked-note";
+      note.setAttribute("role", "status");
+      s.form.appendChild(note);
+    }
+    note.textContent = "Saving…";
+  });
+
   // Back to a page the browser kept: make it usable again.
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;

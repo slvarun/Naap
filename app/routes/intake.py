@@ -12,6 +12,9 @@ from ..web import shop_today, templates
 
 router = APIRouter()
 
+# Where the measurements can come from without a new photo of a slip.
+SLIP_NOT_NEEDED = ("sample_garment", "on_file")
+
 # What a photographed item is called when its description was left blank.
 UNLABELLED = "something of theirs (not described)"
 
@@ -79,6 +82,18 @@ async def create_order(
         done = await _by_token(c, token)
     if done:
         return RedirectResponse(f"/orders/{done}?saved=1", status_code=303)
+
+    # Measured from the customer: the slip is what the tailor cuts from, so a
+    # photo of it is needed. Measured from a garment they brought, or already
+    # on file: the garment or the file stands in for it. The form says so
+    # before Save (slip-rule.js); this is for a page without that script.
+    if measurement_source not in SLIP_NOT_NEEDED and not any(f.filename for f in slip):
+        return templates.TemplateResponse(
+            "refused.html",
+            {"request": request, "title": "Order not saved",
+             "message": "Add a photo of the measurement slip, or choose where else the "
+                        "measurements come from. Everything you entered is still on this phone."},
+            status_code=400)
 
     # Photos first: if storage fails, nothing is saved and her draft stays.
     # Each photo of the slip is a slip of its own (a slip can run to two pages).

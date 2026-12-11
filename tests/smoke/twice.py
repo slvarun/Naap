@@ -11,7 +11,7 @@ def run(c, check, s):
     tok = "6f1c1d1e-0000-4000-8000-000000000001"
     form = {"name": "Double Tap", "phone": "9333333333", "garments": "tapped twice",
             "promised_date": due, "fabric": "customer", "advance_paid": "0",
-            "intake_token": tok, "received_kinds": ["fabric"]}
+            "intake_token": tok, "received_kinds": ["fabric"], "measurement_source": "on_file"}
     removed = []
     async def note_delete(keys):
         removed.extend(keys)

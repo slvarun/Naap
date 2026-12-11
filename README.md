@@ -63,7 +63,7 @@ The phone is using the live database, just like the laptop.
 ```
 
 Nine customers and orders (overdue, due soon, ready, collected but unpaid,
-settled, one off-site) and three staff logins: `DEMO-Suresh` 2222 (cutting
+settled) and three staff logins: `DEMO-Suresh` 2222 (cutting
 master), `DEMO-Padma` 3333 and `DEMO-Razia` 4444 (workers). Every name starts
 with `DEMO-`, and that prefix is all `remove` matches on. **Run `remove`
 before she starts using it for real**: until then, anyone who knows those
@@ -147,8 +147,8 @@ something. Nothing runs on your machine, and nothing touches Supabase.
 | Suite | Checks |
 | --- | --- |
 | `tests.guard_test` | 11: the suites refuse any non-local database |
-| `tests.smoke_test` | 125 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos, notes and photos added to an order (or filed as a measurement slip), several photos per field, a form from before that change still saving its photos, the board's four places and its find box |
-| `tests.perm_test` | 96 permission, by URL, per role, the sign-in cookie, who may edit or delete, the cutting master's order page showing everything but money, and his four places and find box never showing a surname, phone or money, and a tailor chosen only once an order is cut |
+| `tests.smoke_test` | 134 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos, notes and photos added to an order (or filed as a measurement slip), several photos per field, a form from before that change still saving its photos, the board's three places and its find box (by order number too), the slip photo needed only when measured from the customer |
+| `tests.perm_test` | 96 permission, by URL, per role, the sign-in cookie, who may edit or delete, the cutting master's order page showing everything but money, and his three places and find box never showing a surname, phone or money, and a tailor chosen only once an order is cut |
 | `tests.login_test` | 57 sign-in: the shop password only for "The owner", a PIN only for its own person, forged cookies refused, a session ending when the person is removed or their PIN, role or the shop password changes, the 5-try lockout (even for guesses sent all at once) and a new PIN lifting it, 4-6 digit PINs |
 
 Two guards keep them off anything that matters. They refuse any
