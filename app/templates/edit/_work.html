@@ -1,0 +1,21 @@
+<fieldset>
+  <legend>The work</legend>
+  <label>What's being made
+    <input name="garments" value="{{ o.garments }}" required autocomplete="off"></label>
+  <div class="two">
+    <label>Ready by<input type="date" name="promised_date" value="{{ o.promised_date.isoformat() }}" required></label>
+    <label>Trial <span class="opt">optional</span>
+      <input type="date" name="trial_date" value="{{ o.trial_date.isoformat() if o.trial_date else '' }}"></label>
+  </div>
+  <div class="two">
+    <label>Fabric
+      <select name="fabric">
+        {% for v, l in fabric.items() %}<option value="{{ v }}"{% if o.fabric == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>With <span class="opt">optional</span>
+      <input name="with_whom" value="{{ o.with_whom or '' }}" list="tailors" autocomplete="off">
+      <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+    </label>
+  </div>
+</fieldset>

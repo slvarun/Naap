@@ -1,31 +1,43 @@
 {#
-  One photo field, two ways in: the camera, or an existing picture.
+  One photo field, two ways in: the camera, or pictures already taken. It
+  holds up to `max` photos.
 
-  It is ONE <input type=file>. The buttons only decide whether it opens with
-  capture (straight to the camera) or without (gallery / files). So the form
-  still posts exactly one file under `name`, as before, and rows that pair
-  photos with other fields by position (received_kinds / received_photos)
-  stay aligned. Without JavaScript the plain input is shown instead.
+  It is ONE <input type=file multiple>. The buttons only decide whether it
+  opens with capture (straight to the camera, one shot per tap) or without
+  (gallery / files, several at once). photo.js keeps what was picked before
+  and adds each new pick to it, so the form still posts every photo under
+  `name`. Rows that pair photos with a description use a name per row
+  (received_photos_0, _1, ...). Without JavaScript the plain input is shown,
+  and still takes several files.
+
+  shrink: photos are made smaller on the phone before upload (about 2000 px
+  on the long side) so saving over a slow connection doesn't take minutes.
+  Never for measurement slips: the tailor cuts from that handwriting.
+  full_if: the name of a checkbox in the same form that, when ticked at
+  Save, sends the photos full size after all (a note's "these are a slip").
 #}
-{% macro photo(name, required=false) %}
-<div class="photo" data-photo>
-  <input type="file" name="{{ name }}" accept="image/*"{% if required %} required{% endif %}>
+{% macro photo(name, required=false, shrink=true, max=10, full_if="") %}
+<div class="photo" data-photo data-max="{{ max }}"{% if shrink %} data-shrink{% endif %}{% if full_if %} data-full-if="{{ full_if }}"{% endif %}>
+  <input type="file" name="{{ name }}" accept="image/*" multiple{% if required %} required{% endif %}>
+  <ul class="photo-list" hidden></ul>
+  <p class="photo-count" hidden></p>
   <div class="photo-btns">
     <button type="button" class="photo-btn" data-mode="camera">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.3l1.2-1.8A1.5 1.5 0 0 1 10.2 3.5h3.6a1.5 1.5 0 0 1 1.2.7L16.2 6h1.3A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
-      Take photo
+      <span data-label="camera">Take photo</span>
     </button>
     <button type="button" class="photo-btn" data-mode="file">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg>
-      Choose file
-    </button>
-  </div>
-  <div class="photo-chosen" hidden>
-    <img alt="">
-    <span class="photo-name"></span>
-    <button type="button" class="photo-clear" aria-label="Remove photo">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <span data-label="file">Choose photos</span>
     </button>
   </div>
 </div>
 {% endmacro %}
+
+{#
+  Photos already saved, as a row of small links that open them full size.
+  `list` is [{url}, ...] as app/photos.py returns it.
+#}
+{% macro shots(list, alt) %}{% if list %}<span class="shots">
+  {%- for p in list %}{% if p.url %}<a href="{{ p.url }}"><img src="{{ p.url }}" loading="lazy" alt="{{ alt }}{% if list|length > 1 %}, photo {{ loop.index }} of {{ list|length }}{% endif %}"></a>{% endif %}{% endfor -%}
+</span>{% endif %}{% endmacro %}

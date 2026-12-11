@@ -80,9 +80,10 @@ in the Supabase SQL editor.
 app/main.py        builds the app, mounts routers     app/auth.py     PINs, sessions, require()
 app/config.py      environment                        app/db.py       Postgres pool
 app/helpers.py     phone, money, dates                app/storage.py  private photo bucket
-app/web.py         templates, static, the IST clock   app/routes/     one module per area
-migrations/        append-only SQL, NNN_name.sql      scripts/        check_env; migrate, seed (local only)
-tests/             smoke, permission, guard        .github/        runs the tests on every push
+app/web.py         templates, static, the IST clock   app/routes/     one module (or package) per area
+app/templates/     pages, and a folder per big page   app/static/     css/ by area, one script per job
+migrations/        append-only SQL, NNN_name.sql      scripts/        check_env (+ env_checks/); migrate, seed
+tests/             smoke (+ smoke/), perm, login, guard  .github/  runs the tests on every push
 ```
 
 ## Production setup
@@ -146,8 +147,9 @@ something. Nothing runs on your machine, and nothing touches Supabase.
 | Suite | Checks |
 | --- | --- |
 | `tests.guard_test` | 11: the suites refuse any non-local database |
-| `tests.smoke_test` | 98 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos |
-| `tests.perm_test` | 57 permission, by URL, per role, the sign-in cookie, and who may edit or delete |
+| `tests.smoke_test` | 125 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos, notes and photos added to an order (or filed as a measurement slip), several photos per field, a form from before that change still saving its photos, the board's four places and its find box |
+| `tests.perm_test` | 96 permission, by URL, per role, the sign-in cookie, who may edit or delete, the cutting master's order page showing everything but money, and his four places and find box never showing a surname, phone or money, and a tailor chosen only once an order is cut |
+| `tests.login_test` | 56 sign-in: the shop password only for "The owner", a PIN only for its own person, forged cookies refused, a session ending when the person is removed or their PIN, role or the shop password changes, the 5-try lockout and a new PIN lifting it, 4-6 digit PINs |
 
 Two guards keep them off anything that matters. They refuse any
 `DATABASE_URL` whose host is not the machine they run on, and they refuse to

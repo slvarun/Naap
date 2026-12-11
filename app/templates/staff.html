@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block title %}People{% endblock %}{% block body %}
 <section style="margin-bottom:20px">
   <h1>People</h1>
+  {% if problem == 'pin' %}<p class="err">A PIN is 4 to 6 digits, numbers only. Nothing was changed.</p>{% endif %}
   <p class="note">Workers see only their own work: no customer names, no phone numbers, no money. The cutting master also sees measurement slips and first names.</p>
 </section>
 
@@ -21,7 +22,7 @@
         <option value="{{ v }}" {% if r.role == v %}selected{% endif %}>{{ l }}</option>
         {% endfor %}
       </select>
-      <input name="pin" inputmode="numeric" placeholder="New PIN" aria-label="New PIN for {{ r.name }}">
+      <input name="pin" inputmode="numeric" placeholder="New PIN, 4-6 digits" aria-label="New PIN for {{ r.name }}">
     </div>
   </form>
   <form method="post" action="/staff/{{ r.id }}/remove" id="remove-{{ r.id }}"></form>
@@ -43,7 +44,7 @@
         <option value="cutting_master">Cutting master</option>
       </select>
     </label>
-    <label>PIN<input name="pin" inputmode="numeric" placeholder="4 digits"></label>
+    <label>PIN<input name="pin" inputmode="numeric" placeholder="4-6 digits"></label>
   </div>
   <button>Add person</button>
 </form>

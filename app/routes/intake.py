@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import db, storage
+from .. import db, photos, storage
 from ..auth import OWNER, require
 from ..helpers import as_date, money, normalise_phone
 from ..web import templates
@@ -53,13 +53,6 @@ async def _by_token(conn, token):
     return await conn.fetchval("select id from orders where intake_token = $1", token) if token else None
 
 
-async def _upload(prefix: str, f) -> str | None:
-    if f is None or not getattr(f, "filename", ""):
-        return None
-    data = await f.read()
-    return await storage.upload(prefix, f.filename, data, f.content_type) if data else None
-
-
 @router.post("/new")
 async def create_order(
     request: Request,
@@ -75,9 +68,8 @@ async def create_order(
     measurement_source: str = Form("customer"),
     measurement_note: str = Form(""),
     intake_token: str = Form(""),
-    slip: UploadFile | None = File(None),
+    slip: list[UploadFile] = File([]),
     received_kinds: list[str] = Form([]),
-    received_photos: list[UploadFile] = File([]),
 ):
     require(request, *OWNER)
     phone_clean = normalise_phone(phone)
@@ -89,18 +81,22 @@ async def create_order(
         return RedirectResponse(f"/orders/{done}?saved=1", status_code=303)
 
     # Photos first: if storage fails, nothing is saved and her draft stays.
-    slip_key = await _upload("slips", slip)
+    # Each photo of the slip is a slip of its own (a slip can run to two pages).
+    slip_keys = await photos.upload_all("slips", [f for f in slip if f.filename])
     # everything the customer handed over, photographed at intake. A row is
     # kept if it has a description OR a photo: a photo with the description
     # left blank used to be dropped without a word, and it is often the only
-    # record of a customer's own cloth.
+    # record of a customer's own cloth. Row i's photos come as received_photos_i.
+    form = await request.form()
+    legacy = photos.files(form, "received_photos")  # a page loaded before 006: one per row, by position
     received = []
-    for i in range(max(len(received_kinds), len(received_photos))):
+    for i in range(max(len(received_kinds), len(legacy))):
         kind = received_kinds[i].strip() if i < len(received_kinds) else ""
-        key = await _upload("received", received_photos[i] if i < len(received_photos) else None)
-        if kind or key:
-            received.append((kind or UNLABELLED, key))
-    uploaded = [k for k in [slip_key, *(k for _, k in received)] if k]
+        chosen = photos.files(form, f"received_photos_{i}") or legacy[i:i + 1]
+        keys = await photos.upload_all("received", chosen)
+        if kind or keys:
+            received.append((kind or UNLABELLED, keys))
+    uploaded = [*slip_keys, *(k for _, keys in received for k in keys)]
 
     async with db.conn() as c, c.transaction():
         if token:
@@ -135,17 +131,16 @@ async def create_order(
             )
             # the measurement slip: a photograph, never typed fields. It is the
             # customer's, taken for this order.
-            if slip_key:
+            for key in slip_keys:
                 await c.execute(
-                    """insert into measurement_slips (customer_id, order_id, photo_key, source, note)
-                       values ($1, $2, $3, $4::measurement_source, nullif($5,''))""",
-                    cid, oid, slip_key, measurement_source, measurement_note.strip(),
+                    """insert into measurement_slips (customer_id, order_id, photo_key, source, note, created_at)
+                       values ($1, $2, $3, $4::measurement_source, nullif($5,''), clock_timestamp())""",
+                    cid, oid, key, measurement_source, measurement_note.strip(),
                 )
-            for kind, key in received:
-                await c.execute(
-                    "insert into received_items (order_id, kind, photo_key) values ($1, $2, $3)",
-                    oid, kind, key,
-                )
+            for kind, keys in received:
+                item = await c.fetchval(
+                    "insert into received_items (order_id, kind) values ($1, $2) returning id", oid, kind)
+                await photos.add_to_item(c, item, keys)
 
     if done:  # the other tap won: its photos are the ones kept
         await storage.delete(uploaded)

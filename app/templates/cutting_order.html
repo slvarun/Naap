@@ -1,0 +1,125 @@
+{#
+  One order for the cutting master. Built on the cutting_order view: no
+  money, no phone, first name only. Nothing here may link to an owner page.
+#}
+{% extends "base.html" %}{% from "_photo.html" import shots %}{% block brand %}Cutting{% endblock %}{% block title %}{{ o.order_no }}, {{ o.customer_first_name }}{% endblock %}{% block body %}
+
+<p class="back"><a href="/cutting">Back to the cutting list</a></p>
+
+<section>
+  <div class="ohead">
+    <h1 class="no">{{ o.order_no }}</h1>
+    <span class="state {{ o.status }}">{{ o.status.replace('_',' ') }}</span>
+  </div>
+  <p class="cust">{{ o.customer_first_name }}</p>
+  <p class="made">{{ o.garments }}</p>
+  <dl class="facts">
+    <dt>Ready by</dt><dd>{{ o.promised_date.strftime('%A %d %B') }}{% if o.status == 'not_done' %}
+      {%- if o.days_left < 0 %}, <span class="when late">{{ -o.days_left }} day{{ '' if o.days_left == -1 else 's' }} late</span>
+      {%- elif o.days_left == 0 %}, <span class="when soon">today</span>
+      {%- elif o.days_left == 1 %}, <span class="when soon">tomorrow</span>{% endif %}{% endif %}</dd>
+    {% if o.trial_date %}<dt>Trial</dt><dd>{{ o.trial_date.strftime('%A %d %B') }}</dd>{% endif %}
+    <dt>Fabric</dt><dd>{{ fabric }}</dd>
+    <dt>Cut</dt><dd>{% if o.cut_at %}{{ o.cut_at | clock }}{% else %}Not yet{% endif %}</dd>
+    <dt>With</dt><dd>{{ o.with_whom or 'Nobody yet' }}{% if o.off_site %}, away from the shop{% endif %}</dd>
+    <dt>Order taken</dt><dd>{{ o.created_at | clock }}</dd>
+  </dl>
+  {% if stale_measurement %}
+  <p class="alert">Measurements were last taken in {{ (slips[0] if slips else on_file).taken_on.strftime('%B %Y') }}. Check them again before cutting.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Status</h2>
+  <div class="seg">
+    {% for s, label in [('not_done','Not done'),('done','Done'),('collected','Collected')] %}
+    <form method="post" action="/orders/{{ o.id }}/status">
+      <input type="hidden" name="status" value="{{ s }}">
+      <button class="{% if o.status == s %}on{% endif %}" {% if o.status == s %}disabled aria-pressed="true"{% endif %}>{{ label }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  <div id="stitch">
+  {% if problem == 'cut_first' %}<p class="alert late">Mark it cut first, then choose who stitches it.</p>{% endif %}
+  {% if o.cut_at %}
+  <label for="assigned_to" style="margin:16px 0 0">Who will stitch it</label>
+  <form method="post" action="/orders/{{ o.id }}/assign" class="inline">
+    <select id="assigned_to" name="assigned_to">
+      <option value="">Not assigned</option>
+      {% for w in staff %}
+      <option value="{{ w.id }}" {% if o.assigned_to == w.id %}selected{% endif %}>{{ w.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="quiet">Assign</button>
+  </form>
+  {% else %}
+  {#- A tailor can't start on cloth that isn't cut: the picker comes after Mark cut. -#}
+  <p class="note" style="margin:16px 0 0">Who stitches it is chosen once it's cut.
+    {%- if o.assigned_to %} {{ o.with_whom or 'A tailor' }} was given it before it was cut.{% endif %}</p>
+  {% endif %}
+  </div>
+  <div class="acts">
+    {% if not o.cut_at %}
+    <form method="post" action="/orders/{{ o.id }}/cut"><button class="small">Mark cut</button></form>
+    {% endif %}
+    <form method="post" action="/orders/{{ o.id }}/offsite">
+      <input type="hidden" name="off" value="{% if o.off_site %}0{% else %}1{% endif %}">
+      <button class="small quiet">{% if o.off_site %}Back at the shop{% else %}Taking it with me{% endif %}</button>
+    </form>
+  </div>
+</section>
+
+<section id="measurements">
+  <h2>Measurements</h2>
+  {% if added == 'slip' %}<p class="alert ok">Measurement slip added.</p>{% endif %}
+  {% if slips %}
+  <div class="slips">
+  {% for s in slips %}{% if urls[s.id] %}
+    <figure>
+      <a href="{{ urls[s.id] }}"><img src="{{ urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
+      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}{% if s.source == 'sample_garment' %}, from a sample garment{% endif %}{% if s.note %}<br>{{ s.note }}{% endif %}</figcaption>
+    </figure>
+  {% endif %}{% endfor %}
+  </div>
+  {% elif on_file %}
+  <p class="alert">No slip was taken with this order. This is the latest on {{ o.customer_first_name }}'s file, from {{ on_file.taken_on.strftime('%d %b %Y') }}{% if on_file.order_no %} ({{ on_file.order_no }}){% endif %}, not with this order.</p>
+  {% if urls[on_file.id] %}
+  <div class="slips"><figure>
+    <a href="{{ urls[on_file.id] }}"><img src="{{ urls[on_file.id] }}" alt="Measurement slip on file from {{ on_file.taken_on.strftime('%d %B %Y') }}"></a>
+    <figcaption>{{ on_file.taken_on.strftime('%d %b %Y') }}, from their file{% if on_file.note %}<br>{{ on_file.note }}{% endif %}</figcaption>
+  </figure></div>
+  {% endif %}
+  {% else %}
+  <p class="nomeas">No measurement slip on file. Ask before cutting, or add one below as a note photo.</p>
+  {% endif %}
+</section>
+
+{% if items %}
+<section>
+  <h2>Theirs, with us</h2>
+  <ul class="things">
+  {% for r in items %}
+    <li class="{% if r.returned_at %}back{% endif %}">
+      <span>{{ r.kind }}</span>
+      {% if r.returned_at %}<span class="tag ready">given back</span>{% endif %}
+      {{ shots(item_photos.get(r.id, []), r.kind) }}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% include "_notes.html" %}
+
+{% if log %}
+<section>
+  <h2>History</h2>
+  <ol class="log">
+  {% for l in log %}
+    <li><time>{{ l.at | clock }}</time>
+      <span>{{ (l.from_status or 'new').replace('_',' ') }} → {{ l.to_status.replace('_',' ') }}{% if l.with_whom %}, {{ l.with_whom }}{% endif %}</span></li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}

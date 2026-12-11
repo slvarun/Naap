@@ -1,0 +1,14 @@
+<fieldset>
+  <legend>Money</legend>
+  <div class="two">
+    <label>Total <span class="opt">blank if not decided</span>
+      <input name="total_amount" inputmode="decimal" value="{{ '%.0f'|format(o.total_amount) if o.total_amount is not none else '' }}" autocomplete="off"></label>
+    <label>Paid so far
+      <input name="advance_paid" inputmode="decimal" value="{{ '%.0f'|format(o.advance_paid) }}" autocomplete="off"></label>
+  </div>
+  <label>Payment
+    <select name="payment">
+      {% for v, l in payment.items() %}<option value="{{ v }}"{% if o.payment == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+  </label>
+</fieldset>

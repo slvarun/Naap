@@ -1,0 +1,67 @@
+/* ===================================================== the board's places
+   Four places a garment can be: In work, Ready, Away, Collected. On a phone
+   they are a strip of four under the header; from 960px a sidebar. The tape
+   stays the one loud thing, and only appears where due dates matter. */
+main:has(.board){max-width:1080px}
+/* the header lines up with the wider board, not the 640px form column */
+@media (min-width:960px){body:has(.board) .bar,body:has(.board) .tabs{max-width:1080px}}
+.board{min-width:0}
+.places{margin:0 0 16px}
+.places ul{list-style:none;margin:0;padding:4px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  background:var(--silk-soft);border-radius:14px}
+.places a{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 2px 9px;
+  border-radius:10px;color:var(--silk-deep);text-decoration:none;text-align:center}
+.places a:active{background:#e7def4}
+.places .n{font-size:26px;line-height:1;font-weight:750;font-stretch:78%}
+.places .l{font-size:14.5px;line-height:1.2;font-weight:600;white-space:nowrap}
+.places .flag{font-size:12.5px;line-height:1.2;color:var(--late);font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+.places a[aria-current=page]{background:var(--silk);color:#fff;box-shadow:0 1px 0 var(--silk-deep)}
+.places a[aria-current=page] .flag{color:#ffd9d4}
+/* the phone's strip says it short; the sidebar has room to say it in full */
+.places .long{display:none}
+@media (min-width:960px){.places .short{display:none}.places .long{display:inline}}
+.find{margin:12px 0 0}
+.find label{font-size:15px;color:var(--dim);font-weight:400;margin:0}
+/* on a phone the box says what it is; the label would only push the list down */
+@media (max-width:959px){.find label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .find-row{margin-top:0}}
+.find-row{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+.find-row input{margin:0;flex:1;min-width:0}
+.find-row button{flex:none}
+
+.view{min-width:0}
+.view-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.view-head h1{margin:0;font-size:22px;min-width:0;overflow-wrap:anywhere}
+.view-note{font-size:15px;color:var(--dim);margin:0 0 12px}
+
+/* a day (or a person) inside a place: a quiet heading with its count */
+.group{margin:0 0 18px;scroll-margin-top:120px}
+.group h2{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:17px;color:var(--ink)}
+.group h2 .num{font-size:15px;font-weight:600;color:var(--dim)}
+.group.late h2{color:var(--late)}
+.group .list{margin-bottom:0}
+.tag.due{background:#fff;color:var(--late);box-shadow:inset 0 0 0 1.5px #efc4c0}
+
+@media (min-width:960px){
+  .board{display:grid;grid-template-columns:232px minmax(0,1fr);gap:28px;align-items:start}
+  .places{position:sticky;top:124px;margin:0}
+  .places ul{display:flex;flex-direction:column;gap:2px;padding:6px}
+  .places a{display:grid;grid-template-columns:1fr auto;grid-template-areas:"l n" "flag n";
+    align-items:center;text-align:left;padding:10px 12px;column-gap:10px}
+  .places .n{grid-area:n;font-size:30px}
+  .places .l{grid-area:l;font-size:17px}
+  .places .flag{grid-area:flag}
+  .find{margin-top:16px}
+  .find-row{flex-direction:column;gap:6px}
+  .find-row button{width:100%;min-height:44px}
+  .view .list{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .view .row:last-child{border-bottom:0}
+  .tape{margin:0 0 18px;padding:0}
+}
+
+/* the cutting master's screen: the same four-place frame, rows that hold forms */
+.cutting .assign-row{margin-top:10px}
+.cutting .assign-row select{flex:1;min-width:0}
+.cutting .away-say{margin:6px 0 0;font-size:15px;color:var(--dim)}
+.cutting .away-say.late{color:var(--late);font-weight:600}

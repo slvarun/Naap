@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import db, storage
+from .. import db, photos, storage
 from ..auth import OWNER, require
 from ..helpers import stale
 from ..web import templates
@@ -97,7 +97,7 @@ async def customer_detail(request: Request, cid: str):
         raise HTTPException(404, "No such customer")
     slips = await db.fetch(
         """select s.*, o.order_no from measurement_slips s left join orders o on o.id = s.order_id
-           where s.customer_id = $1 order by s.taken_on desc, s.created_at desc""", cid
+           where s.customer_id = $1 order by s.taken_on desc, s.created_at""", cid
     )
     orders = await db.fetch(
         "select * from orders where customer_id = $1 order by created_at desc limit 20", cid
@@ -113,18 +113,17 @@ async def customer_detail(request: Request, cid: str):
 @router.post("/customers/{cid}/slip")
 async def add_slip(
     request: Request, cid: str,
-    slip: UploadFile = File(...),
+    slip: list[UploadFile] = File([]),
     source: str = Form("customer"),
     note: str = Form(""),
 ):
     require(request, *OWNER)
-    data = await slip.read()
-    if data:
-        key = await storage.upload("slips", slip.filename, data, slip.content_type)
-        # A new slip never overwrites an old one. Both are kept, both dated.
+    # Each photo is a slip of its own (a slip can run to two pages). A new
+    # slip never overwrites an old one: all are kept, all dated.
+    for key in await photos.upload_all("slips", [f for f in slip if f.filename]):
         await db.execute(
-            """insert into measurement_slips (customer_id, photo_key, source, note)
-               values ($1, $2, $3::measurement_source, nullif($4,''))""",
+            """insert into measurement_slips (customer_id, photo_key, source, note, created_at)
+               values ($1, $2, $3::measurement_source, nullif($4,''), clock_timestamp())""",
             cid, key, source, note.strip(),
         )
     return RedirectResponse(f"/customers/{cid}", status_code=303)

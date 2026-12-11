@@ -3,14 +3,15 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import db
-from ..auth import OWNER, hash_pin, require
+from ..auth import OWNER, hash_pin, pin_ok, require
 from ..web import templates
+from .login import unlock
 
 router = APIRouter()
 
 
 @router.get("/staff", response_class=HTMLResponse)
-async def staff_list(request: Request):
+async def staff_list(request: Request, problem: str = ""):
     who = require(request, *OWNER)
     rows = await db.fetch(
         """select s.*, (s.pin_hash = 'x') as no_pin,
@@ -19,7 +20,7 @@ async def staff_list(request: Request):
            from staff s where s.active order by s.role, s.name"""
     )
     return templates.TemplateResponse(
-        "staff.html", {"request": request, "rows": rows, "who": who}
+        "staff.html", {"request": request, "rows": rows, "who": who, "problem": problem}
     )
 
 
@@ -32,11 +33,16 @@ async def staff_save(
     require(request, *OWNER)
     if role not in ("owner", "cutting_master", "worker"):
         raise HTTPException(400, "Unknown role")
+    pin = pin.strip()
+    if pin and not pin_ok(pin):
+        return RedirectResponse("/staff?problem=pin", status_code=303)
     if staff_id:
-        if pin.strip():
-            await db.execute(
-                "update staff set pin_hash = $2 where id = $1", staff_id, hash_pin(pin.strip())
-            )
+        if pin:
+            # a new PIN ends their sessions on every phone (see auth.fingerprint)
+            who = await db.fetchval(
+                "update staff set pin_hash = $2 where id = $1 returning name", staff_id, hash_pin(pin))
+            if who:  # and lifts a lockout from wrong tries, as the sign-in page promises
+                unlock("staff:" + who.lower())
         await db.execute(
             "update staff set role = $2::staff_role where id = $1", staff_id, role
         )
@@ -44,7 +50,7 @@ async def staff_save(
         await db.execute(
             """insert into staff (name, role, pin_hash) values ($1, $2::staff_role, $3)
                on conflict do nothing""",
-            name.strip(), role, hash_pin(pin.strip()) if pin.strip() else "x",
+            name.strip(), role, hash_pin(pin) if pin else "x",
         )
     return RedirectResponse("/staff", status_code=303)
 

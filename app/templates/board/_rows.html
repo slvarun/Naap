@@ -1,0 +1,51 @@
+{#- The board's rows, shared by every place. Import `with context`: `row`
+    reads `photos`, how many photos each order has. -#}
+
+{#- One order on any of the board's lists. `side` is what the right-hand end
+    says for this list: when it is due, how long it has waited, ... -#}
+{% macro row(o, side, state='') %}
+  <li class="row {{ state }}">
+    <a href="/orders/{{ o.id }}">
+      <div class="line1">
+        <span class="no">{{ o.order_no }}</span>
+        <span class="who">{{ o.customer_name }}</span>
+        <span class="when">{{ side }}</span>
+      </div>
+      <div class="line2">
+        <span class="what">{{ o.garments }}</span>
+        {{ caller() if caller }}
+      </div>
+    </a>
+    {% if photos.get(o.id) %}
+    {#- Outside the row's link: a button can't sit inside an <a>. -#}
+    <button type="button" class="pics" data-photos="/orders/{{ o.id }}/photos"
+            aria-label="See the {{ photos[o.id] }} photo{{ '' if photos[o.id] == 1 else 's' }} for {{ o.order_no }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg>
+      {{ photos[o.id] }} photo{{ '' if photos[o.id] == 1 else 's' }}
+    </button>
+    {% endif %}
+  </li>
+{% endmacro %}
+
+{% macro due(o) -%}
+  {%- if o.status == 'done' %}ready
+  {%- elif o.status == 'collected' %}collected
+  {%- elif o.overdue %}{{ -o.days_left }} day{{ '' if o.days_left == -1 else 's' }} late
+  {%- elif o.days_left == 0 %}today
+  {%- elif o.days_left == 1 %}tomorrow
+  {%- else %}in {{ o.days_left }} days{% endif -%}
+{%- endmacro %}
+
+{% macro days(n) %}{{ n }} day{{ '' if n == 1 else 's' }}{% endmacro %}
+
+{% macro tags(o, tailor=true, away=true, money=false) %}
+  {% set owed = money and o.balance and o.balance > 0 %}
+  {% if (tailor and o.with_whom) or (away and o.off_site) or o.items_to_return or owed %}
+  <span class="tags">
+    {% if tailor and o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
+    {% if away and o.off_site %}<span class="tag soon">away from shop</span>{% endif %}
+    {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} of theirs to return</span>{% endif %}
+    {% if owed %}<span class="tag due">{{ o.balance|rupees }} to pay</span>{% endif %}
+  </span>
+  {% endif %}
+{% endmacro %}

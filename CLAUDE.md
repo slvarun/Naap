@@ -17,11 +17,21 @@ runs against the LIVE Supabase database: every click is real data.
 Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
 throwaway Postgres. They REFUSE any non-local host and refuse to empty any
 database not named `*_test`. Never point them at Supabase. Suites:
-`tests.smoke_test` (98), `tests.perm_test` (57), `tests.guard_test` (11).
+`tests.smoke_test` (125), `tests.perm_test` (96), `tests.login_test` (56),
+`tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
-module for its area and is registered in `app/routes/__init__.py`.
-A half-filled new order is kept on the phone only (`app/static/draft.js`:
+module for its area and is registered in `app/routes/__init__.py`. An area
+that grows past ~200 lines becomes a package whose `__init__` combines the
+parts' routers and says what each file holds: `routes/orders/` (one order:
+detail, actions, notes, edit, delete), `routes/board/` and `routes/cutting/`. Templates do the
+same (`board/` one file per place, `edit/` one per fieldset). CSS is
+`static/css/*.css`, linked from `base.html` in a fixed order (it was one
+file; the order is the cascade). Scripts share `window.Naap`: a helper file
+loads before its user (`photo-shrink.js` → `photo.js`, `draft-store.js` →
+`draft-banner.js`, `draft.js`). The smoke test runs the sections in
+`tests/smoke/` in order; each has `run(c, check, s)`.
+A half-filled new order is kept on the phone only (`app/static/draft*.js`:
 text in localStorage, photos in IndexedDB) and is dropped only when the save
 redirect carries `?saved=1`, so a failed save never loses it.
 A measurement slip is the customer's but `order_id` names the order it was
@@ -30,6 +40,24 @@ of the same person; only the cutting screen falls back to the latest on file,
 labelled as such. Every new-order form carries an `intake_token`: one order
 per token, under an advisory lock, so repeated taps on Save make one order. A fixed path like
 `/customers/suggest` must be declared before `/customers/{cid}`.
+Every photo field takes up to 10 photos (`_photo.html` + `photo.js`: one
+`<input multiple>` that keeps each pick). Photos are shrunk on the phone to
+~2000 px, never measurement slips: several slip photos are several slip rows.
+A thing left with us, or a note, keeps its photos in `received_item_photos` /
+`order_note_photos` (006); `received_items.photo_key` and
+`order_notes.photo_key` are legacy, unread, kept so the previous deploy works.
+The owner's board is four places (`routes/board/`): In work (with the tape, grouped
+by day), Ready, Away (by who has it; overlaps In work on purpose), Collected
+(last 30 days), plus a find box over every order. It reads `orders` directly:
+`live_orders` was made with `o.*` in 001, and Postgres froze its columns then,
+so it has no `assigned_to`/`off_site`.
+The cutting master's screen is his four places (`routes/cutting/screen.py`):
+To cut (the tape, with slips), To assign, Away, Stitching, plus a find box
+that matches only what `cutting_order` shows him (never a surname or phone).
+It reuses the board's sidebar (`board/_places.html`, `home="/cutting"`).
+A tailor is chosen only once an order is cut: `/orders/{id}/assign` refuses
+otherwise (taking a tailor off is always allowed). Dates on the board use `shop_today()`
+(IST), not `current_date` (UTC on Supabase) or `date.today()` (UTC on Render).
 Timestamps shown to a person go through the `clock` template filter (IST):
 asyncpg returns `timestamptz` in UTC, and `strftime('%-I')` crashes on Windows.
 
@@ -73,10 +101,24 @@ a template bug cannot leak what the view does not select.
 | Customer name | full | first name only | none |
 | Status changes | any | any | own orders only, never `collected` |
 | Off-site toggle | yes | yes | no |
+| One order in full (`/cutting/orders/{id}`, no money) | yes | yes | no |
+| Notes and photos on an order | add, read | add, read | no |
 
 `worker_queue` has no customer or money columns at all. Keep it that way.
+The cutting master's order page reads `cutting_order` (005): no money, no
+phone, first name only; its History leaves out the owner's edit entries,
+which name money and phone numbers. Notes (`order_notes`) are added, never
+edited, and are signed with a name, never counted per person.
 When adding a screen, scope the route with `require(request, *ROLES)` — there
 is no implicit access, and `perm_test.py` checks by URL, not by menu.
+
+Sign-in: "The owner" (no name) takes APP_PASSWORD; a name takes only that
+person's PIN. The cookie carries only a staff id and a keyed fingerprint of
+the PIN (or of APP_PASSWORD); `resolve_session` in middleware reads the staff
+row on every request, so role comes from the database and removing someone,
+or changing their PIN or the shop password, ends their sessions on the next
+tap. Never put a role in the cookie. 5 wrong tries per name lock it for 15
+minutes (in memory: one process); the owner setting a new PIN lifts it.
 
 ## Things that have already bitten
 

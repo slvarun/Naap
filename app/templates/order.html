@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}{{ o.order_no }}, {{ o.customer_name }}{% endblock %}{% block body %}
+{% extends "base.html" %}{% from "_photo.html" import shots %}{% block title %}{{ o.order_no }}, {{ o.customer_name }}{% endblock %}{% block body %}
 
 <section>
   <div class="ohead">
@@ -83,8 +83,8 @@
   <ul class="things">
   {% for r in items %}
     <li class="{% if r.returned_at %}back{% endif %}">
-      {% if item_urls[r.id] %}<a href="{{ item_urls[r.id] }}"><img src="{{ item_urls[r.id] }}" alt="{{ r.kind }}"></a>{% endif %}
       <span>{{ r.kind }}</span>
+      {{ shots(item_photos.get(r.id, []), r.kind) }}
       {% if r.to_return and not r.returned_at %}
         <form method="post" action="/orders/{{ o.id }}/return/{{ r.id }}">
           <button class="small quiet">Given back</button>
@@ -97,8 +97,9 @@
 {% endif %}
 
 {% if slips %}
-<section>
+<section id="measurements">
   <h2>Measurements</h2>
+  {% if added == 'slip' %}<p class="alert ok">Measurement slip added.</p>{% endif %}
   <div class="slips">
   {% for s in slips %}
     {% if slip_urls[s.id] %}
@@ -111,7 +112,7 @@
   </div>
 </section>
 {% else %}
-<section>
+<section id="measurements">
   <h2>Measurements</h2>
   {% if on_file %}
   <p class="alert">No slip was taken with this order. The latest on {{ o.customer_name.split()[0] }}'s file is from {{ on_file.taken_on.strftime('%d %b %Y') }}{% if on_file.order_no %} ({{ on_file.order_no }}){% endif %}.
@@ -121,6 +122,8 @@
   {% endif %}
 </section>
 {% endif %}
+
+{% include "_notes.html" %}
 
 {% if log %}
 <section>

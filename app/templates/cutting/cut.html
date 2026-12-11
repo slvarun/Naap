@@ -1,0 +1,47 @@
+{% import "cutting/_row.html" as k %}
+{#- Not cut yet. The tape says how much is due when; tapping a mark jumps to
+    that day. Each order shows the slip to cut from. -#}
+<nav class="tape" aria-label="To cut, by day">
+  <ol>
+  {% for m in tape %}
+    <li class="{{ m.key }}{% if m.late %} late{% endif %}{% if m.today %} today{% endif %}{% if not m.count %} zero{% endif %}">
+      {% if m.count %}<a href="#{{ m.key }}" aria-label="{{ m.count }} {{ 'late' if m.late else 'due ' ~ m.label|lower }}">
+      {%- else %}<span class="mark">{% endif %}
+        <span class="day">{{ m.label }}</span>
+        {% if m.date %}<span class="date num">{{ m.date }}</span>{% endif %}
+        <span class="count num">{{ m.count }}</span>
+      {% if m.count %}</a>{% else %}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</nav>
+{% for g in groups %}
+<section class="group{% if g.late %} late{% endif %}" id="{{ g.key }}">
+  <h2><span>{{ g.title }}</span> <span class="num">{{ g.rows|length }}</span></h2>
+  <ul class="list">
+  {% for r in g.rows %}
+    {% call k.row(r) %}
+      {% set s = slips.get(r.id) %}
+      {% if s and s.url %}
+      <div class="slipstrip">
+        <a href="{{ s.url }}"><img src="{{ s.url }}" alt="Measurement slip for {{ r.order_no }}"></a>
+        <div>
+          <div class="note" style="margin:0">Taken {{ s.taken_on.strftime('%d %b %Y') }}{% if s.from_file %}, from their file, not with this order{% endif %}{% if s.note %}<br>{{ s.note }}{% endif %}</div>
+          {% if s.stale %}<div class="stale">Over a year old. Check before cutting.</div>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <p class="nomeas">No measurement slip on file. Ask before cutting.</p>
+      {% endif %}
+      <div class="acts">
+        <form method="post" action="/orders/{{ r.id }}/cut"><button class="small">Mark cut</button></form>
+        <a class="btn small quiet" href="/cutting/orders/{{ r.id }}">Open order</a>
+        {{ k.away_button(r) }}
+      </div>
+    {% endcall %}
+  {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="empty">Nothing waiting to be cut.{% if counts.assign %}<br><a href="/cutting?v=assign">{{ counts.assign }} cut and waiting for a tailor</a>{% endif %}</p>
+{% endfor %}

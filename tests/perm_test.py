@@ -6,6 +6,7 @@ it is what happens when someone types the URL directly.
 Starts from an empty test database and puts in exactly the people and
 orders below, so every check is about known data.
 """
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -116,8 +117,53 @@ with TestClient(app, base_url="https://testserver") as c:
         r = c.get(path, follow_redirects=False)
         check(f"cutter blocked from {path.split('?')[0]}",
               r.status_code == 303 and r.headers.get("location") == "/", r.status_code)
+    for v in ("assign", "away", "stitching"):
+        r = c.get(f"/cutting?v={v}")
+        check(f"his '{v}' place opens, first names only, no phone or money",
+              r.status_code == 200 and "Reddy" not in r.text and "9876543210" not in r.text
+              and "₹" not in r.text, r.status_code)
+    r = c.get("/cutting?q=priya")
+    check("find works on the first name", r.status_code == 200 and "Priya" in r.text and "0 for" not in r.text)
+    r = c.get("/cutting?q=Reddy")
+    check("find never matches a surname he can't see", "0 for" in r.text and "Priya" not in r.text)
+    r = c.get("/cutting?q=98765")
+    check("find never matches a phone number", "0 for" in r.text)
+    link = f"/cutting/orders/{OID}"
+    check("the order is waiting to be cut", link in c.get("/cutting").text)
     r = c.post(f"/orders/{OID}/cut", follow_redirects=False)
     check("cutter can mark something cut", r.status_code == 303)
+    cut_place = "stitching" if query("select assigned_to from orders where id = $1::uuid", OID) else "assign"
+    check("once cut, it leaves To cut for the next place",
+          link not in c.get("/cutting").text and link in c.get(f"/cutting?v={cut_place}").text)
+
+    # a tailor is chosen only once it is cut
+    UNCUT = str(query("select id from orders where status = 'not_done' and cut_at is null"
+                      " order by order_no limit 1"))
+    padma = str(query("select id from staff where name = 'Padma'"))
+    before = query("select assigned_to from orders where id = $1::uuid", UNCUT)
+    r = c.post(f"/orders/{UNCUT}/assign", data={"assigned_to": padma}, follow_redirects=False)
+    check("a tailor can't be given an order that isn't cut",
+          r.headers.get("location", "").endswith("?problem=cut_first#stitch")
+          and query("select assigned_to from orders where id = $1::uuid", UNCUT) == before)
+    r = c.get(f"/cutting/orders/{UNCUT}?problem=cut_first")
+    check("his order page offers no tailor before the cut, and says why",
+          'action="/orders/' + UNCUT + '/assign"' not in r.text and "Mark it cut first" in r.text)
+    was = query("select assigned_to::text || '|' || coalesce(with_whom, '') from orders where id = $1::uuid", OID)
+    r = c.post(f"/orders/{OID}/assign", data={"assigned_to": padma}, follow_redirects=False)
+    check("once cut, he can give it to a tailor", str(query(
+        "select assigned_to from orders where id = $1::uuid", OID)) == padma)
+    check("and his order page offers the choice", 'action="/orders/' + OID + '/assign"'
+          in c.get(f"/cutting/orders/{OID}").text)
+    c.post(f"/orders/{OID}/assign", data={"assigned_to": ""})
+    check("taking the tailor off is always allowed",
+          query("select assigned_to from orders where id = $1::uuid", OID) is None)
+    if was:  # put back who it was with: later checks count on it
+        sid, ww = was.split("|", 1)
+        query("update orders set assigned_to = $2::uuid, with_whom = nullif($3, '') where id = $1::uuid", OID, sid, ww)
+    c.get("/logout")
+    login(c, "Padma", "3333")
+    r = c.get("/cutting?v=assign", follow_redirects=False)
+    check("a worker can't open the cutting places", r.status_code == 303 and r.headers.get("location") == "/")
     c.get("/logout")
 
     print("\nworker moving status — only their own, never collected")
@@ -143,8 +189,13 @@ with TestClient(app, base_url="https://testserver") as c:
     r = c.post(f"/orders/{THEIRS}/offsite", data={"off": "1"}, follow_redirects=False)
     check("cutter can take work away", r.status_code == 303)
     c.get("/logout"); login(c, "", "ownerpass")
+    r = c.get("/?v=away")
+    check("owner board shows what left the building, by who has it",
+          "With Razia" in r.text and query("select order_no from orders where id = $1::uuid", THEIRS) in r.text)
+    check("and the strip counts it",
+          re.search(r'<span class="n num">1</span>\s*<span class="l">Away</span>', r.text) is not None)
     r = c.get("/")
-    check("owner board shows what left the building", "Away from the shop" in r.text)
+    check("an order away still shows under In work, tagged", "away from shop" in r.text)
 
     print("\nbad credentials")
     r = login(c, "Padma", "9999")
@@ -190,6 +241,77 @@ with TestClient(app, base_url="https://testserver") as c:
         "select count(*) from status_log where order_id = $1::uuid and source = 'edit' and by_staff is not null",
         EDITME) == 0 and query(
         "select count(*) from status_log where order_id = $1::uuid and source = 'edit'", EDITME) == 1)
+
+print("\nthe cutting master's order page: everything but money")
+SUN = str(query("""select o.id from orders o join customers c on c.id = o.customer_id
+                   where c.name = 'Sunitha Varma'"""))
+SUN_PAGE = f"/cutting/orders/{SUN}"
+query("insert into received_items (order_id, kind) values ($1::uuid, 'blouse piece')", SUN)
+query("update orders set trial_date = current_date + 2 where id = $1::uuid", SUN)
+with TestClient(app, base_url="https://testserver") as c:
+    login(c, "Amma", "1111")
+    # an owner edit whose History line names money
+    c.post(f"/orders/{SUN}/edit", data={
+        "customer_action": "keep", "garments": "lehenga", "promised_date": str(query(
+            "select promised_date from orders where id = $1::uuid", SUN)),
+        "trial_date": str(query("select trial_date from orders where id = $1::uuid", SUN)),
+        "fabric": "both", "with_whom": "", "advance_paid": "1300", "total_amount": "4,700",
+        "payment": "part_paid"})
+    c.post(f"/orders/{SUN}/notes", data={"body": "Mirror work on the border"})
+    check("owner edit logged with money in it", "₹4,700" in str(query(
+        "select note from status_log where order_id = $1::uuid and source = 'edit'", SUN)))
+    c.get("/logout")
+
+    login(c, "Suresh", "2222")
+    r = c.get("/cutting")
+    check("the cutting list opens each order", SUN_PAGE in r.text)
+    r = c.get(SUN_PAGE)
+    check("cutter opens the order", r.status_code == 200 and "lehenga" in r.text)
+    check("sees the first name only", "Sunitha" in r.text and "Varma" not in r.text)
+    check("sees trial date, fabric, their things", "Trial" in r.text and "Some theirs, some ours" in r.text
+          and "blouse piece" in r.text)
+    check("sees the owner's note", "Mirror work on the border" in r.text)
+    check("no money at all", "₹" not in r.text and "4,700" not in r.text and "4700" not in r.text
+          and "1,300" not in r.text)
+    check("no phone number", "9848067890" not in r.text and "98480" not in r.text)
+    check("not the owner's edit notes (they name money)", "Edited" not in r.text)
+    check("no links into owner screens",
+          f"/orders/{SUN}/edit" not in r.text and "/customers/" not in r.text and f'href="/orders/{SUN}"' not in r.text)
+
+    r = c.post(f"/orders/{SUN}/notes", data={"body": "Cut on Tuesday, border needs care"}, follow_redirects=False)
+    check("cutter adds a note, lands back on his page", r.headers.get("location") == f"{SUN_PAGE}?added=note#notes")
+    check("signed with his name", query(
+        "select by_name from order_notes where order_id = $1::uuid and body like 'Cut on Tuesday%'", SUN) == "Suresh")
+    r = c.post(f"/orders/{SUN}/notes", data={"body": ""}, follow_redirects=False)
+    check("an empty note is refused, back to his page", r.headers.get("location", "").startswith(f"{SUN_PAGE}?problem=empty"))
+    r = c.post(f"/orders/{SUN}/status", data={"status": "done"}, follow_redirects=False)
+    check("a status tap brings him back to the order", r.headers.get("location") == SUN_PAGE)
+    r = c.post(f"/orders/{SUN}/cut", headers={"referer": f"https://testserver{SUN_PAGE}"}, follow_redirects=False)
+    check("so does Mark cut", r.headers.get("location", "").endswith(SUN_PAGE))
+    c.post(f"/orders/{SUN}/status", data={"status": "not_done"})
+    r = c.get(SUN_PAGE)
+    check("History has his status taps", "done" in r.text and "History" in r.text)
+    c.get("/logout")
+
+    login(c, "Padma", "3333")
+    r = c.get(SUN_PAGE, follow_redirects=False)
+    check("worker blocked from the order page", r.status_code == 303 and r.headers.get("location") == "/")
+    before = query("select count(*) from order_notes")
+    r = c.post(f"/orders/{SUN}/notes", data={"body": "worker was here"}, follow_redirects=False)
+    check("worker cannot add a note", r.headers.get("location") == "/" and query("select count(*) from order_notes") == before)
+    r = c.get("/mine")
+    check("worker screen shows no notes", "Mirror work" not in r.text and "Cut on Tuesday" not in r.text)
+    c.get("/logout")
+
+    login(c, "Amma", "1111")
+    r = c.get(f"/orders/{SUN}")
+    check("owner sees the cutter's note on her page", "Cut on Tuesday, border needs care" in r.text and "Suresh" in r.text)
+    r = c.get(SUN_PAGE)
+    check("owner may open the cutting view too", r.status_code == 200)
+    r = c.post(f"/orders/{SUN}/notes", data={"body": "Ask about blouse length"}, follow_redirects=False)
+    check("owner's note returns to her own page", r.headers.get("location") == f"/orders/{SUN}?added=note#notes")
+    r = c.get("/cutting/orders/00000000-0000-4000-8000-000000000000", follow_redirects=False)
+    check("an order that doesn't exist is a 404", r.status_code == 404)
 
 print("\nthe sign-in cookie stays Secure except phone testing on the home Wi-Fi")
 from app import config  # noqa: E402

@@ -1,0 +1,16 @@
+{% import "board/_rows.html" as b with context %}
+
+<div class="view-head">
+  <h1>{{ found|length }}{% if found|length == 40 %}+{% endif %} for “{{ q }}”</h1>
+  <a href="/">Clear</a>
+</div>
+{% if found %}
+<ul class="list">
+{% for o in found %}
+  {% set state = 'late' if o.overdue else ('ready' if o.status == 'done' else ('soon' if o.due_soon else ('faded' if o.status == 'collected' else ''))) %}
+  {% call b.row(o, b.due(o), state) %}{{ b.tags(o) }}{% endcall %}
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">No order matches “{{ q }}”. Try the order number, part of the name, or the last digits of the phone.</p>
+{% endif %}

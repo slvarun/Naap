@@ -1,0 +1,62 @@
+/* ------------------------------------------------------------ the tape */
+.tape{margin:0 -16px 14px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.tape::-webkit-scrollbar{display:none}
+.tape ol{display:flex;list-style:none;margin:0;padding:0;min-width:max-content;
+  background:var(--tape);color:var(--tape-ink);border-radius:6px;
+  box-shadow:inset 0 -1px 0 rgba(43,33,0,.25),0 1px 0 rgba(43,33,0,.08)}
+.tape li{position:relative;min-width:38px;flex:1 1 0}
+.tape li + li{border-left:1.5px solid rgba(43,33,0,.55)}
+/* the graduations: a short tick every quarter, a mid tick at the half */
+.tape li::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent calc(50% - .75px),rgba(43,33,0,.55) calc(50% - .75px),
+      rgba(43,33,0,.55) calc(50% + .75px),transparent calc(50% + .75px)) bottom/100% 11px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(43,33,0,.4) calc(25% - 1px) 25%)
+      bottom/100% 6px no-repeat}
+.tape a,.tape span.mark{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  min-height:76px;padding:7px 4px 16px;color:inherit;text-decoration:none}
+.tape .day{font-size:12.5px;line-height:1.1;white-space:nowrap}
+.tape .date{font-size:13px;line-height:1.1;opacity:.75}
+.tape .count{font-size:25px;line-height:1;font-weight:750;font-stretch:80%;margin-top:4px}
+.tape .zero .count{visibility:hidden}
+.tape li.today::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--tape-ink)}
+.tape li.today .day{font-weight:700}
+.tape li.late{background:var(--late);color:#fff;border-radius:6px 0 0 6px}
+.tape li.late::after{display:none}
+.tape li.late.zero{background:transparent;color:var(--tape-ink)}
+.tape li.later{border-radius:0 6px 6px 0}
+.tape a:active{background:rgba(43,33,0,.12)}
+.summary{font-size:16px;color:var(--dim);margin:0 0 18px}
+.summary b{color:var(--late);font-weight:650}
+
+/* ------------------------------------------------------------- the list */
+.list{--nocol:58px;list-style:none;margin:0 -16px;padding:0;border-top:1px solid var(--line)}
+.row{position:relative;border-bottom:1px solid var(--line);background:var(--paper)}
+.row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:transparent}
+.row.late{background:#fffafa}.row.late::before{background:var(--late)}
+.row.soon::before{background:var(--soon)}
+.row.ready::before{background:var(--ok)}
+.row.faded{opacity:.6}
+.row > a,.row > .in{display:block;padding:13px 16px 13px 20px;color:inherit;text-decoration:none}
+.row > a:active{background:var(--silk-soft)}
+.line1{display:flex;align-items:baseline;gap:10px}
+.line1 .no{font-size:20px;min-width:var(--nocol,58px)}
+.line1 .who{flex:1;min-width:0;font-weight:600;font-size:18px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.when{font-size:16px;white-space:nowrap;color:var(--dim)}
+.row.late .when{color:var(--late);font-weight:650}
+.row.soon .when{color:var(--soon);font-weight:600}
+.row.ready .when{color:var(--ok);font-weight:600}
+.facts .when.late{color:var(--late);font-weight:650}
+.facts .when.soon{color:var(--soon);font-weight:600}
+.line2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;padding-left:calc(var(--nocol,58px) + 10px)}
+.line2 .what{flex:1 1 100%;color:var(--dim);font-size:16px;min-width:0}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:14px;line-height:1.2;padding:4px 10px;border-radius:999px;background:var(--silk-soft);
+  color:var(--silk-deep);white-space:nowrap}
+.tag.ready{background:var(--okbg);color:var(--ok)}
+.tag.warn{background:var(--latebg);color:var(--late)}
+.tag.soon{background:var(--soonbg);color:var(--soon)}
+.row .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row .acts form{margin:0}
+

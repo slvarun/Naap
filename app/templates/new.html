@@ -52,8 +52,8 @@
 
   <fieldset class="panel">
     <legend>Measurement slip</legend>
-    <p class="note">Write it on paper as usual, then photograph the whole slip, flat and in frame.</p>
-    {{ photo("slip") }}
+    <p class="note">Write it on paper as usual, then photograph the whole slip, flat and in frame. A slip on two pages: one photo of each.</p>
+    {{ photo("slip", shrink=false) }}
     <label>Measured from
       <select name="measurement_source">
         <option value="customer">The customer</option>
@@ -67,11 +67,11 @@
 
   <fieldset class="panel">
     <legend>What they left with us</legend>
-    <p class="note">Photograph anything of theirs that stays here. A reference garment can't be replaced if it goes missing.</p>
+    <p class="note">Photograph anything of theirs that stays here, as many photos of each as you need. A reference garment can't be replaced if it goes missing.</p>
     {% for i in range(3) %}
     <div class="received">
       <input name="received_kinds" placeholder="{{ ['Fabric','Reference garment','Dupatta or falls'][i] }}" aria-label="Item {{ i + 1 }}" autocomplete="off">
-      {{ photo("received_photos") }}
+      {{ photo("received_photos_" ~ i) }}
     </div>
     {% endfor %}
   </fieldset>

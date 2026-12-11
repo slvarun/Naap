@@ -6,7 +6,11 @@
 <meta name="theme-color" content="#4b2a7b">
 <title>{% block title %}{{ shop_name }}{% endblock %}</title>
 <link rel="preload" href="/static/fonts/anek-telugu-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/style.css">
+{#- In this order: each file may build on the ones before it, as when they
+    were one stylesheet. base: fonts, colours, frame, type. -#}
+{% for css in ['base', 'lists', 'forms', 'order', 'photos', 'intake', 'viewer', 'edit', 'board'] %}
+<link rel="stylesheet" href="/static/css/{{ css }}.css">
+{% endfor %}
 <link rel="manifest" href="/static/manifest.json">
 </head>
 <body>
@@ -39,9 +43,15 @@
 {% endif %}
 {% endblock %}
 <main>{% block body %}{% endblock %}</main>
+{#- In this order: each script uses what the ones before it set up. -#}
+<script src="/static/photo-shrink.js" defer></script>
 <script src="/static/photo.js" defer></script>
 <script src="/static/forms.js" defer></script>
-{% if me and me.role == 'owner' %}<script src="/static/draft.js" defer></script>{% endif %}
+{% if me and me.role == 'owner' %}
+<script src="/static/draft-store.js" defer></script>
+<script src="/static/draft-banner.js" defer></script>
+<script src="/static/draft.js" defer></script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

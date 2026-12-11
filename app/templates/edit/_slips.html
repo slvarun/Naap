@@ -1,0 +1,36 @@
+{% from "_photo.html" import photo %}
+<fieldset class="panel">
+  <legend>Measurement slip</legend>
+  {% if slips %}
+  <p class="note">Taken with this order. Removing one deletes it from {{ o.customer_name.split()[0] }}'s file too.</p>
+  {% for s in slips %}
+  <div class="thing">
+    <div class="thing-top">
+      {% if urls[s.id] %}<a href="{{ urls[s.id] }}"><img class="thumb" src="{{ urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
+      {% else %}<span class="thumb none">Photo unavailable</span>{% endif %}
+      <div class="grow">
+        <b>{{ s.taken_on.strftime('%d %b %Y') }}</b>{% if loop.first and slips|selectattr('taken_on', 'lt', s.taken_on)|list %}, latest{% endif %}
+        <p class="note" style="margin:2px 0 0">From {{ {'customer':'the customer','sample_garment':'a garment they brought','on_file':'the file'}[s.source] }}{% if s.note %}. {{ s.note }}{% endif %}</p>
+      </div>
+    </div>
+    <div class="checks">
+      <label class="check danger"><input type="checkbox" name="remove_slip_{{ s.id }}"> Remove this slip (wrong or unreadable photo)</label>
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="note">No slip was taken with this order.</p>
+  {% endif %}
+  <p class="sub">Add a new slip <span class="opt">a slip on two pages: one photo of each</span></p>
+  {{ photo("slip", shrink=false) }}
+  <div class="two">
+    <label>Measured from
+      <select name="measurement_source">
+        <option value="customer">The customer</option>
+        <option value="sample_garment">A garment they brought</option>
+        <option value="on_file">Already on file</option>
+      </select>
+    </label>
+    <label>Note <span class="opt">optional</span><input name="measurement_note" autocomplete="off"></label>
+  </div>
+</fieldset>

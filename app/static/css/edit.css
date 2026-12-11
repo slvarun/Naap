@@ -1,0 +1,54 @@
+/* ------------------------------------------------------------ edit order */
+.ohead .edit{margin-left:auto;align-self:center}
+.choice{border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--line);margin:0 0 8px;padding:2px 14px}
+.choice:has(input[type=radio]:checked){box-shadow:inset 0 0 0 2px var(--silk);background:var(--silk-soft)}
+label.radio,label.check{display:flex;align-items:center;gap:10px;margin:0;padding:11px 0;font-weight:400;cursor:pointer}
+label.radio input[type=radio],label.check input[type=checkbox]{display:inline-block;width:22px;height:22px;min-height:0;margin:0;padding:0;border:0;box-shadow:none;flex:none;accent-color:var(--silk)}
+.choice:not(:has(> label input:checked)) > .reveal{display:none}
+.reveal{padding:0 0 12px}
+.thing{background:#fff;border-radius:12px;padding:12px;margin:0 0 12px;box-shadow:inset 0 0 0 1.5px var(--silk-line)}
+.thing-top{display:flex;gap:12px;align-items:flex-start}
+.thing-top .grow{flex:1;min-width:0;margin:0}
+.thumb{width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none;display:block}
+.thumb.none{display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;
+  color:var(--dim);background:var(--silk-soft);padding:6px}
+.sub{margin:10px 0 0;font-size:15px;font-weight:600;color:var(--ink)}
+.checks{display:flex;flex-wrap:wrap;column-gap:18px}
+label.check.danger{color:var(--late)}
+label.check.danger input[type=checkbox]{accent-color:var(--late)}
+.danger-zone{margin-top:36px;padding-top:18px;border-top:1px solid var(--line)}
+.btn.danger,button.danger{color:var(--late);box-shadow:inset 0 0 0 1.5px #efc4c0}
+button.danger.solid{background:var(--late);color:#fff;box-shadow:none}
+button.danger.solid:active{background:#8e1d17}
+.lose{margin:0 0 16px;padding-left:20px}
+.lose li{margin:4px 0}
+/* Text beside a button or a radio may be one very long word (a name, an
+   item typed without spaces): let it wrap anywhere instead of pushing the
+   button off the screen. Buttons themselves keep their words whole. */
+.things li > span,label.radio > span,.chosen-text,.thing-top .grow,.line1 .who,.ohead .no{min-width:0;overflow-wrap:anywhere}
+
+/* notes on an order: who and when, then what they said or showed */
+ol.notes{list-style:none;margin:0 0 14px;padding:0}
+ol.notes li{padding:10px 0;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+ol.notes li:last-child{border-bottom:0}
+.note-head{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.note-head time{color:var(--dim);font-variant-numeric:tabular-nums}
+ol.notes p{margin:4px 0 0;white-space:pre-line}
+ol.notes .shots{margin-top:8px}
+ol.notes .shots img{width:104px;height:104px}
+.add-note{margin-top:6px}
+.add-note .photo{margin-top:10px}
+p.back{margin:0 0 10px;font-size:15px}
+p.back a{color:var(--dim)}
+.line1 a.no{color:inherit;text-decoration:none}
+section[id]{scroll-margin-top:84px}
+/* edit page: each saved photo of a thing, with its own Remove */
+.saved-photos{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px;
+  grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+.saved-photos li{min-width:0}
+.saved-photos img,.saved-photos .thumb{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.saved-photos label.check{padding:6px 0 0;font-size:15px}
+/* order pages: a thing's name and button, its photos on their own line */
+ul.things li{flex-wrap:wrap}
+ul.things li .shots{flex-basis:100%;order:3}
+

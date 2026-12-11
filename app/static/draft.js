@@ -1,7 +1,7 @@
 // The unfinished new order, kept on this phone until it is saved.
 //
 // Typed fields go to localStorage; photos go to IndexedDB (localStorage holds
-// only text, and a phone photo is megabytes). Both stay on this device: the
+// only text, and a phone photo is megabytes), every photo of each field. Both stay on this device: the
 // draft is never sent anywhere until she presses Save order.
 //
 // Lifecycle:
@@ -11,75 +11,14 @@
 //                  the order exists: delete the draft. Any other way out of
 //                  a failed save (error page, back, the board) keeps it.
 //   on the board   a draft shows a "continue it" banner.
+//
+// draft-store.js keeps it; draft-banner.js does the board and the ?saved=1
+// clean-up; this file is the form.
 (function () {
-  var KEY = "naap:new-order";
-  var SENT = "naap:new-order:sent";
-  var DB_NAME = "naap-draft", STORE = "files";
-
-  // ---- photo store ------------------------------------------------------
-  function idb(mode, fn) {
-    return new Promise(function (resolve, reject) {
-      if (!window.indexedDB) return reject(new Error("no IndexedDB"));
-      var open = indexedDB.open(DB_NAME, 1);
-      open.onupgradeneeded = function () { open.result.createObjectStore(STORE); };
-      open.onerror = function () { reject(open.error); };
-      open.onsuccess = function () {
-        var db = open.result;
-        var tx = db.transaction(STORE, mode);
-        var out = fn(tx.objectStore(STORE));
-        tx.oncomplete = function () { db.close(); resolve(out && out.result); };
-        tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
-      };
-    });
-  }
-  var photos = {
-    put: function (k, file) { return idb("readwrite", function (s) { s.put(file, k); }); },
-    del: function (k) { return idb("readwrite", function (s) { s.delete(k); }); },
-    get: function (k) { return idb("readonly", function (s) { return s.get(k); }); },
-    clear: function () { return idb("readwrite", function (s) { s.clear(); }); },
-  };
-
-  function read() {
-    try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
-  }
-  function discard() {
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(SENT);
-    return photos.clear().catch(function () {});
-  }
-  function when(ms) {
-    var d = new Date(ms), now = new Date();
-    var t = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-    if (d.toDateString() === now.toDateString()) return "today at " + t;
-    return d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" }) + " at " + t;
-  }
-  function whoFor(d) { return d.who ? "for " + d.who : "for a new customer"; }
-
+  var D = Naap.draft, KEY = D.KEY, SENT = D.SENT, photos = D.photos,
+      read = D.read, discard = D.discard, when = D.when, whoFor = D.whoFor;
   var form = document.querySelector("form[data-draft]");
-
-  // ---- every page but the form -------------------------------------------
-  if (!form) {
-    if (/[?&]saved=1/.test(location.search)) {
-      if (localStorage.getItem(SENT)) discard();
-      history.replaceState(null, "", location.pathname);  // a refresh shouldn't repeat it
-      return;
-    }
-    var d = read();
-    var main = document.querySelector("main");
-    if (!d || !main || location.pathname !== "/") return;
-    var note = document.createElement("div");
-    note.className = "draft-banner";
-    var p = document.createElement("p");
-    p.textContent = "You started a new order " + whoFor(d) + " " + when(d.saved) + " and didn't save it.";
-    var a = document.createElement("a");
-    a.className = "btn small";
-    a.href = d.href || "/new";
-    a.textContent = "Continue it";
-    note.appendChild(p);
-    note.appendChild(a);
-    main.insertBefore(note, main.firstChild);
-    return;
-  }
+  if (!form) return;
 
   // ---- the new-order form ------------------------------------------------
   var here = location.pathname + location.search;
@@ -146,9 +85,9 @@
     form.addEventListener("change", function (ev) {
       var e = ev.target;
       if (e.type === "file") {
-        var k = keyOf(e), f = e.files && e.files[0];
-        hasPhoto[k] = !!f;
-        (f ? photos.put(k, f) : photos.del(k)).catch(function () {});
+        var k = keyOf(e), list = Array.prototype.slice.call(e.files || []);
+        hasPhoto[k] = list.length > 0;
+        (list.length ? photos.put(k, list) : photos.del(k)).catch(function () {});
       }
       soon();
     });
@@ -165,16 +104,31 @@
     fields.forEach(function (e) {
       if (e.type !== "file") e.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    var files = fields.filter(function (e) { return e.type === "file" && d.photos && d.photos[keyOf(e)]; });
+    // Where each field's photos were stored: its own key, or for a draft
+    // made before rows had a field each (received_photos#1), the old one.
+    function storedAt(e) {
+      var k = keyOf(e);
+      if (d.photos && d.photos[k]) return k;
+      var m = /^received_photos_(\d+)#0$/.exec(k);
+      var old = m && "received_photos#" + m[1];
+      return old && d.photos && d.photos[old] ? old : null;
+    }
+    var files = fields.filter(function (e) { return e.type === "file" && storedAt(e); });
     return Promise.all(files.map(function (e) {
       var k = keyOf(e);
-      return photos.get(k).then(function (f) {
-        if (!f) return;
-        var dt = new DataTransfer();
-        dt.items.add(f instanceof File ? f : new File([f], "photo.jpg", { type: f.type || "image/jpeg" }));
-        e.files = dt.files;
+      return photos.get(storedAt(e)).then(function (v) {
+        // a list since several photos per field; a single file before that
+        var list = (Array.isArray(v) ? v : v ? [v] : []).map(function (f) {
+          return f instanceof File ? f : new File([f], "photo.jpg", { type: f.type || "image/jpeg" });
+        });
+        if (!list.length) return;
         hasPhoto[k] = true;
-        e.dispatchEvent(new Event("change", { bubbles: true }));  // photo.js shows it
+        if (k !== storedAt(e)) photos.put(k, list).catch(function () {});
+        if (e.photoRestore) return e.photoRestore(list);  // photo.js shows them
+        var dt = new DataTransfer();
+        list.forEach(function (f) { dt.items.add(f); });
+        e.files = dt.files;
+        e.dispatchEvent(new Event("change", { bubbles: true }));
       }).catch(function () {});
     })).then(function () { return files.length; });
   }

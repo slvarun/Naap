@@ -1,0 +1,34 @@
+{#- Three ways, one chosen. Shown and hidden with :has(), no script needed. -#}
+<fieldset>
+  <legend>Customer</legend>
+  <div class="choice">
+    <label class="radio"><input type="radio" name="customer_action" value="keep" checked>
+      <span>Keep <b>{{ o.customer_name }}</b>, {{ o.customer_phone }}</span></label>
+  </div>
+  <div class="choice">
+    <label class="radio"><input type="radio" name="customer_action" value="fix">
+      <span>Fix their name or phone</span></label>
+    <div class="reveal">
+      <label>Name<input name="fix_name" value="{{ o.customer_name }}" autocomplete="off"></label>
+      <label>Phone<input name="fix_phone" type="tel" inputmode="tel" value="{{ o.customer_phone }}" autocomplete="off"></label>
+      {% if o.other_orders %}<p class="note">This changes it on their {{ o.other_orders }} other order{{ '' if o.other_orders == 1 else 's' }} too.</p>{% endif %}
+    </div>
+  </div>
+  <div class="choice">
+    <label class="radio"><input type="radio" name="customer_action" value="switch">
+      <span>This order is for a different customer</span></label>
+    <div class="reveal">
+      <div data-suggest>
+        <input type="hidden" name="customer_id" value="">
+        <input type="hidden" name="customer_label" value="">
+        <div class="chosen" data-chosen hidden></div>
+        <div data-typed>
+          <label>Phone<input name="phone" type="tel" inputmode="tel" autocomplete="off"></label>
+          <div class="suggest" data-list hidden></div>
+          <label>Name<input name="name" autocomplete="off"></label>
+          <p class="note">Pick them from the list if they're already a customer. Otherwise a new customer is made with this name and number.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</fieldset>

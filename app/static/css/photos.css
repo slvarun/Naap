@@ -1,0 +1,32 @@
+/* ---------------- photo fields: camera or file (templates/_photo.html) */
+.received{margin-bottom:16px}
+.received input{margin-top:0}
+.received .photo{margin:8px 0 0}
+.photo{margin:8px 0 12px;position:relative;min-width:0}
+.photo.js input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.photo-btns{display:none;gap:8px}
+.photo.js .photo-btns{display:flex}
+.photo-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;
+  min-height:54px;padding:10px;background:#fff;color:var(--silk);font-size:16px;
+  box-shadow:inset 0 0 0 1.5px var(--silk-line)}
+.photo-btn:active{background:var(--silk-soft)}
+.photo.js .photo-btns[hidden]{display:none}
+.photo-btn svg,.photo-clear svg{width:22px;height:22px;fill:none;stroke:currentColor;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* the photos picked so far: a grid of squares, each with its own remove */
+.photo-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px;
+  grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.photo-list[hidden]{display:none}
+.photo-list li{position:relative;aspect-ratio:1;min-width:0}
+.photo-list img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;
+  box-shadow:inset 0 0 0 1.5px var(--silk-line)}
+.photo-list .photo-clear{position:absolute;top:4px;right:4px;width:32px;min-height:32px;height:32px;
+  margin:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:rgba(255,255,255,.92);color:var(--late);box-shadow:0 0 0 1px var(--line)}
+.photo-list .photo-clear svg{width:18px;height:18px}
+.photo-count{margin:0 0 8px;font-size:15px;color:var(--dim)}
+.photo-count[hidden]{display:none}
+/* photos already saved: a row of small squares that open full size */
+.shots{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.shots img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block;border:1px solid var(--line)}
+

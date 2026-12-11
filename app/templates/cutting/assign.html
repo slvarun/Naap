@@ -1,0 +1,19 @@
+{% import "cutting/_row.html" as k %}
+<p class="view-note">Cut, and nobody stitching them yet. Soonest due first.</p>
+{% if rows %}
+<ul class="list">
+{% for r in rows %}
+  {% call k.row(r) %}
+    <form method="post" action="/orders/{{ r.id }}/assign" class="inline assign-row">
+      <select name="assigned_to" aria-label="Who will stitch {{ r.order_no }}" required>
+        <option value="">Choose a tailor</option>
+        {% for w in staff %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+      </select>
+      <button class="small">Assign</button>
+    </form>
+  {% endcall %}
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">Everything cut has a tailor.</p>
+{% endif %}

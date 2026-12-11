@@ -1,0 +1,41 @@
+{% from "_photo.html" import photo %}
+<fieldset class="panel">
+  <legend>What they left with us</legend>
+  {% for r in items %}
+  {% set ps = item_photos.get(r.id, []) %}
+  <div class="thing">
+    <label>What it is<input name="kind_{{ r.id }}" value="{{ r.kind }}" autocomplete="off"></label>
+    {% if ps %}
+    <ul class="saved-photos">
+      {% for p in ps %}
+      <li>
+        {% if p.url %}<a href="{{ p.url }}"><img src="{{ p.url }}" loading="lazy" alt="{{ r.kind }}, photo {{ loop.index }} of {{ ps|length }}"></a>
+        {% else %}<span class="thumb none">Photo unavailable</span>{% endif %}
+        <label class="check danger"><input type="checkbox" name="remove_photo_{{ p.id }}"> <span>Remove</span></label>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="note" style="margin:6px 0 0">No photo yet.</p>
+    {% endif %}
+    {% set room = max_photos - ps|length %}
+    {% if room > 0 %}
+    <p class="sub">{{ 'Add more photos' if ps else 'Add photos' }}</p>
+    {{ photo("photo_" ~ r.id, max=room) }}
+    {% else %}
+    <p class="note">{{ max_photos }} photos, the most for one thing. Remove one to add another.</p>
+    {% endif %}
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="returned_{{ r.id }}"{% if r.returned_at %} checked{% endif %}> Given back</label>
+      <label class="check danger"><input type="checkbox" name="remove_{{ r.id }}"> Remove from this order</label>
+    </div>
+  </div>
+  {% endfor %}
+  <p class="sub">{{ 'Add more' if items else 'Nothing recorded yet. Add what they left' }}</p>
+  {% for i in range(2) %}
+  <div class="received">
+    <input name="received_kinds" placeholder="{{ ['Fabric','Reference garment'][i] }}" aria-label="New item {{ i + 1 }}" autocomplete="off">
+    {{ photo("received_photos_" ~ i) }}
+  </div>
+  {% endfor %}
+</fieldset>

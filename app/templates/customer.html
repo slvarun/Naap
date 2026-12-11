@@ -23,7 +23,7 @@
   {% endfor %}
   </div>
   <form method="post" action="/customers/{{ c.id }}/slip" enctype="multipart/form-data">
-    {{ photo("slip", required=true) }}
+    {{ photo("slip", required=true, shrink=false) }}
     <label>Measured from
       <select name="source">
         <option value="customer">The customer</option>

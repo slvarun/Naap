@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db
+from .auth import resolve_session
 from .routes import routers
 from .web import STATIC_DIR
 
@@ -39,6 +40,16 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 for r in routers:
     app.include_router(r)
+
+
+@app.middleware("http")
+async def who_is_asking(request: Request, call_next):
+    """Resolve the session against the database once per request, so every
+    route and template sees the person's current role and status."""
+    request.state.who = None
+    if not request.url.path.startswith(("/static/", "/healthz")):
+        request.state.who = await resolve_session(request)
+    return await call_next(request)
 
 
 @app.exception_handler(HTTPException)

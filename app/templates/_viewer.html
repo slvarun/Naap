@@ -1,0 +1,17 @@
+{#- The photo viewer: filled and opened by viewer.js when a [data-photos]
+    button is tapped. -#}
+<dialog class="viewer" data-viewer aria-label="Photos">
+  <div class="v-top">
+    <b class="v-title"></b>
+    <button type="button" class="v-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="v-stage"><img alt=""><p class="v-msg" hidden></p></div>
+  <p class="v-cap"></p>
+  <div class="v-nav">
+    <button type="button" class="small quiet v-prev">Previous</button>
+    <span class="v-count num"></span>
+    <button type="button" class="small quiet v-next">Next</button>
+  </div>
+</dialog>

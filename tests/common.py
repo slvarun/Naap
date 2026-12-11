@@ -14,7 +14,7 @@ import asyncpg
 from scripts.localdb import TEST_DSN, db_name, refuse_unless_local
 from scripts.migrate import migrate
 
-_TABLES = "status_log, received_items, measurement_slips, orders, customers, staff"
+_TABLES = "order_notes, status_log, received_items, measurement_slips, orders, customers, staff"
 
 
 def prepare(app_password: str, session_secret: str, fixture=None) -> str:
@@ -62,6 +62,17 @@ def query(sql: str, *args):
         c = await asyncpg.connect(os.environ["DATABASE_URL"])
         try:
             return await c.fetchval(sql, *args)
+        finally:
+            await c.close()
+    return asyncio.run(run())
+
+
+def query_all(sql: str, *args):
+    """Every row, as asyncpg Records, from the test database."""
+    async def run():
+        c = await asyncpg.connect(os.environ["DATABASE_URL"])
+        try:
+            return await c.fetch(sql, *args)
         finally:
             await c.close()
     return asyncio.run(run())

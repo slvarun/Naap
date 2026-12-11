@@ -1,0 +1,24 @@
+{#- The shop's four places. A sidebar on a wide screen, a strip of four on a
+    phone. Each says how many, and what needs looking at there. Also the
+    cutting master's four (home="/cutting"): the first place is the page itself. -#}
+{% set home = home or '/' %}
+<aside class="places">
+  <nav aria-label="Where the orders are">
+    <ul>
+    {% for key, label in places %}
+      <li><a href="{{ home if loop.first else home ~ '?v=' ~ key }}"{% if view == key %} aria-current="page"{% endif %}>
+        <span class="n num">{{ counts[key] }}</span>
+        <span class="l">{{ label }}</span>
+        {% if alerts[key] %}<span class="flag"><span class="short">{{ alerts[key][0] }}</span><span class="long">{{ alerts[key][1] }}</span></span>{% endif %}
+      </a></li>
+    {% endfor %}
+    </ul>
+  </nav>
+  <form class="find" action="{{ home }}" role="search">
+    <label for="find">Find an order</label>
+    <div class="find-row">
+      <input id="find" type="search" name="q" value="{{ q }}" placeholder="{{ find_hint or 'Number, name or phone' }}" autocomplete="off" enterkeyhint="search">
+      <button class="small quiet">Find</button>
+    </div>
+  </form>
+</aside>

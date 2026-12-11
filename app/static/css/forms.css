@@ -1,0 +1,33 @@
+/* ------------------------------------------------------------- forms */
+label{display:block;margin:0 0 14px;font-size:16px;font-weight:500}
+label .opt{font-weight:400;color:var(--dim)}
+input,select,button,textarea{font:inherit;font-family:var(--font)}
+input:not([type=hidden]):not([type=file]),select,textarea{display:block;width:100%;margin-top:6px;
+  padding:12px 14px;min-height:52px;border:1.5px solid var(--silk-line);border-radius:12px;
+  background:#fff;color:var(--ink);font-size:17px;font-weight:400}
+input::placeholder{color:#8f88a3}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--silk);
+  box-shadow:0 0 0 3px rgba(75,42,123,.18)}
+/* min-width:0 because a fieldset otherwise grows to its widest content
+   (a long photo file name) and pushes the whole page sideways. */
+fieldset{border:0;margin:0 0 26px;padding:0;min-width:0}
+legend{font-size:19px;font-weight:600;padding:0;margin:0 0 4px}
+fieldset.panel > legend{float:left;width:100%;margin-bottom:2px}
+fieldset.panel > legend + *{clear:both}
+button,.btn{display:block;width:100%;min-height:54px;margin:8px 0 0;padding:13px 16px;border:0;
+  border-radius:12px;background:var(--silk);color:#fff;font-weight:600;font-size:17px;
+  text-align:center;text-decoration:none;cursor:pointer}
+button:active,.btn:active{background:var(--silk-deep)}
+button.quiet,.btn.quiet{background:#fff;color:var(--silk);box-shadow:inset 0 0 0 1.5px var(--silk-line)}
+button.small,.btn.small{display:inline-block;width:auto;min-height:44px;padding:9px 16px;margin:0;font-size:16px}
+button[disabled]{cursor:default}
+/* only while saving: a disabled button that marks the current choice stays bold */
+form[data-sending] button[disabled],button[disabled][data-label]{opacity:.65}
+.two{display:flex;gap:10px}.two > *{flex:1;min-width:0}
+.inline{display:flex;gap:8px;align-items:flex-end}
+.inline > input,.inline > select{flex:1;margin-top:0}
+.inline > button{width:auto;margin:0;min-height:52px;padding:0 20px}
+.err{background:var(--latebg);color:var(--late);padding:11px 14px;border-radius:12px;margin:0 0 14px}
+.known{background:var(--okbg);color:var(--ok);padding:11px 14px;border-radius:12px;margin:0 0 16px}
+.go{display:inline-block;font-weight:600;text-decoration:none;padding:6px 0}
+

@@ -1,0 +1,13 @@
+{% import "board/_rows.html" as b with context %}
+
+<p class="view-note">Finished and waiting for the customer, longest waiting first.</p>
+{% if ready %}
+<ul class="list">
+{% for o in ready %}
+  {% set waited = (today - o.ready_at|shop_day).days if o.ready_at else none %}
+  {% call b.row(o, ('ready today' if waited == 0 else 'waiting ' ~ b.days(waited)) if waited is not none else 'ready', 'late' if waited and waited > 7 else 'ready') %}{{ b.tags(o, tailor=false, money=true) }}{% endcall %}
+{% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nothing is waiting to be collected.</p>
+{% endif %}
