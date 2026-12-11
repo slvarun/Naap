@@ -45,8 +45,13 @@ async def cutting_order(request: Request, oid: str, problem: str = "", added: st
             for r in [*slips, *([on_file] if on_file else [])] if r["photo_key"]}
     # Status changes only: the owner's edit entries can name money and phones.
     log = await db.fetch(
-        """select l.at, l.from_status, l.to_status, l.with_whom from status_log l
+        """select l.at, l.from_status, l.to_status, l.with_whom, l.source, l.note from status_log l
            where l.order_id = $1 and l.source <> 'edit' order by l.at desc""", oid)
+    altered_from = o["alteration_of"] and await db.fetchrow(
+        "select id, order_no from cutting_order where id = $1", o["alteration_of"])
+    alterations = await db.fetch(
+        """select id, order_no, status, promised_date from cutting_order
+           where alteration_of = $1 order by created_at""", oid)
     staff = await db.fetch("select id, name from staff where active and role = 'worker' order by name")
     newest = slips[0] if slips else on_file
     return templates.TemplateResponse(
@@ -56,5 +61,6 @@ async def cutting_order(request: Request, oid: str, problem: str = "", added: st
          "on_file": on_file, "urls": urls, "log": log, "staff": staff,
          "notes": await notes_for(oid), "fabric": FABRIC[o["fabric"]],
          "stale_measurement": bool(newest) and (shop_today() - newest["taken_on"]).days > 365,
-         "problem": problem, "added": added},
+         "problem": problem, "added": added,
+         "altered_from": altered_from, "alterations": alterations},
     )

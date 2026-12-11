@@ -54,7 +54,7 @@ def run(c, check, s):
     r = c.get(f"/orders/{new_oid}")
     check("History says what changed", "Edited:" in r.text and "ready by" in r.text and "₹1,500" in r.text
           and "added a photo of dupatta" in r.text)
-    check("status untouched by an edit", 'class="state not_done"' in r.text)
+    check("status untouched by an edit", 'class="otag s-not_done' in r.text)
 
     r = c.post(f"/orders/{new_oid}/edit", data={**same, "garments": "  "}, follow_redirects=False)
     check("empty 'what's being made' is refused",

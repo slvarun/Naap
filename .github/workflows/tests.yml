@@ -31,9 +31,9 @@ jobs:
       - run: pip install -r requirements.txt
       - name: guard (never touch a non-local database)
         run: python -m tests.guard_test
-      - name: smoke (134 functional)
+      - name: smoke (148 functional)
         run: python -m tests.smoke_test
-      - name: permissions (96, by URL, per role)
+      - name: permissions (116, by URL, per role)
         run: python -m tests.perm_test
       - name: sign-in (57, each name only with its own PIN; sessions end when facts change)
         run: python -m tests.login_test

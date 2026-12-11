@@ -1,43 +1,123 @@
-{% extends "base.html" %}{% block brand %}My work{% endblock %}{% block title %}My work{% endblock %}{% block body %}
+{#-
+  A tailor's screen (routes/worker.py): what they're on, then the queue of
+  cut orders nobody has yet. Garment and date only: worker_queue has no
+  customer and no money.
+-#}
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block brand %}My work{% endblock %}{% block title %}My work{% endblock %}{% block body %}
+{% macro when(r) -%}
+  {%- if r.status == 'done' %}finished
+  {%- elif r.overdue %}{{ -r.days_left }} day{{ '' if r.days_left == -1 else 's' }} late
+  {%- elif r.days_left == 0 %}due today
+  {%- elif r.days_left == 1 %}due tomorrow
+  {%- else %}due in {{ r.days_left }} days{% endif -%}
+{%- endmacro %}
+{% macro state(r) %}{% if r.status == 'done' %}ready{% elif r.overdue %}late{% elif r.days_left <= 2 %}soon{% endif %}{% endmacro %}
+
 {% if noid %}
-  <p class="empty">This login isn't linked to a person, so nothing can be assigned to it.</p>
-{% elif not rows %}
-  <p class="empty">Nothing assigned to you right now.</p>
+  <p class="empty">This login isn't linked to a person, so nothing can be given to it.</p>
 {% else %}
-<ul class="list">
-{% for r in rows %}
-  <li class="row {% if r.status == 'done' %}ready{% elif r.overdue %}late{% elif r.days_left <= 2 %}soon{% endif %}">
-    <div class="in">
-      <div class="line1">
-        <span class="no">{{ r.order_no }}</span>
-        <span class="who">{{ r.garments }}</span>
-        <span class="when">
-          {%- if r.status == 'done' %}finished
-          {%- elif r.overdue %}{{ -r.days_left }} day{{ '' if r.days_left == -1 else 's' }} late
-          {%- elif r.days_left == 0 %}today
-          {%- elif r.days_left == 1 %}tomorrow
-          {%- else %}in {{ r.days_left }} days{% endif -%}
-        </span>
+
+{% if took %}<p class="alert ok">{{ took }} is yours. It's at the top of your work.</p>{% endif %}
+{% if problem == 'busy' %}<p class="alert late">Finish what you're on first, then take the next one.</p>{% endif %}
+{% if problem == 'gone' %}<p class="alert late">Someone took that one just before you. Pick another.</p>{% endif %}
+
+{% macro mine(r) %}
+    <li class="row {{ state(r) }}">
+      <div class="in">
+        <div class="line1">
+          <span class="no">{{ r.order_no }}</span>
+          <span class="who">{{ r.garments }}</span>
+          <span class="when">{{ when(r) }}</span>
+        </div>
+        <div class="line2">
+          <span class="what">Ready by {{ r.promised_date.strftime('%A %d %b') }}</span>
+          <span class="tags">
+            {% if r.is_alteration %}<span class="tag alt">alteration</span>{% endif %}
+            {% if not r.is_cut and r.status == 'not_done' %}<span class="tag warn">not cut yet</span>{% endif %}
+          </span>
+        </div>
+        <div class="acts">
+          <form method="post" action="/orders/{{ r.id }}/status">
+          {% if r.status == 'done' %}
+            <input type="hidden" name="status" value="not_done">
+            <button class="small quiet">Not finished after all</button>
+          {% else %}
+            <input type="hidden" name="status" value="done">
+            <button class="small">I've finished this</button>
+          {% endif %}
+          </form>
+          {% if r.status == 'not_done' %}
+          <form method="post" action="/orders/{{ r.id }}/release">
+            <button class="small quiet">Put it back in the queue</button>
+          </form>
+          {% endif %}
+        </div>
       </div>
-      <div class="line2">
-        <span class="what">Ready by {{ r.promised_date.strftime('%A %d %b') }}</span>
-        <span class="tags">
-          {% if r.is_cut %}<span class="tag ready">cut</span>{% else %}<span class="tag warn">not cut yet</span>{% endif %}
-        </span>
-      </div>
-      <form method="post" action="/orders/{{ r.id }}/status" class="acts">
-        {% if r.status == 'done' %}
-          <input type="hidden" name="status" value="not_done">
-          <button class="small quiet">Not finished after all</button>
-        {% else %}
-          <input type="hidden" name="status" value="done">
-          <button class="small">I've finished this</button>
-        {% endif %}
-      </form>
+    </li>
+{% endmacro %}
+{% set on = rows|selectattr('status', 'equalto', 'not_done')|list %}
+{% set finished = rows|selectattr('status', 'equalto', 'done')|list %}
+
+<section class="mywork">
+  <h1>Working on</h1>
+  {% if on %}
+  <ul class="list">{% for r in on %}{{ mine(r) }}{% endfor %}</ul>
+  {% else %}
+  <p class="empty slim">Nothing yet. Take one from the queue below.</p>
+  {% endif %}
+</section>
+
+<section class="queue" id="queue">
+  <div class="view-head">
+    <h1>Waiting for a tailor <span class="num dim">{{ waiting }}</span></h1>
+  </div>
+  {% if busy %}<p class="view-note">You're on {{ busy.order_no }}. When it's finished you can take the next one.</p>
+  {% else %}<p class="view-note">Cut and ready to stitch. Soonest due first: take the top one unless you're told otherwise.</p>{% endif %}
+
+  <form class="find open" action="/mine#queue" role="search">
+    <label for="find">Find in the queue</label>
+    <div class="find-row">
+      <span class="find-box">{{ icon('find') }}<input id="find" type="search" name="q" value="{{ q }}" placeholder="Order no. or garment" autocomplete="off" enterkeyhint="search"></span>
+      <button class="small quiet">Find</button>
     </div>
-  </li>
-{% endfor %}
-</ul>
+  </form>
+  {% if q %}<p class="view-note">{% if why %}{{ why }}{% else %}{{ queue|length }} found for “{{ q }}”.{% endif %} <a href="/mine#queue">Show the whole queue</a></p>{% endif %}
+
+  {% if queue %}
+  <ul class="list">
+  {% for r in queue %}
+    <li class="row {{ state(r) }}">
+      <div class="in">
+        <div class="line1">
+          <span class="no">{{ r.order_no }}</span>
+          <span class="who">{{ r.garments }}</span>
+          <span class="when">{{ when(r) }}</span>
+        </div>
+        <div class="line2">
+          <span class="what">Ready by {{ r.promised_date.strftime('%A %d %b') }}</span>
+          {% if r.is_alteration %}<span class="tags"><span class="tag alt">alteration</span></span>{% endif %}
+        </div>
+        {% if not busy %}
+        <form method="post" action="/orders/{{ r.id }}/claim" class="acts">
+          <button class="small">Take {{ r.order_no }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% elif not q %}
+  <p class="empty slim">Nothing waiting. New work appears here once it's cut.</p>
+  {% endif %}
+</section>
+
+{% if finished %}
+<section class="mywork" id="finished">
+  <h1>Finished <span class="num dim">{{ finished|length }}</span></h1>
+  <p class="view-note">Waiting to be collected. If one isn't finished after all, say so here.</p>
+  <ul class="list">{% for r in finished %}{{ mine(r) }}{% endfor %}</ul>
+</section>
 {% endif %}
-<p class="note" style="margin-top:16px">Marking something finished tells the shop it is ready. If it comes back for alteration, mark it not finished again.</p>
+{% endif %}
+<p class="note" style="margin-top:16px">Marking something finished tells the shop it is ready.</p>
 {% endblock %}

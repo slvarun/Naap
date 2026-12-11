@@ -41,6 +41,12 @@ MIGRATIONS = {
         "views": [],
         "columns": [],
     },
+    "007_alterations.sql": {
+        "tables": [],
+        "views": [],
+        "columns": [("orders", "alteration_of"), ("worker_queue", "is_alteration"),
+                    ("cutting_order", "alteration_of")],
+    },
 }
 
 

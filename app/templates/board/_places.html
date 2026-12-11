@@ -1,24 +1,30 @@
-{#- The shop's three places. A sidebar on a wide screen, a strip of three on a
-    phone. Each says how many, and what needs looking at there. Also the
-    cutting master's three (home="/cutting"): the first place is the page itself. -#}
+{#- The shop's places as a strip across the top, each with how many and what
+    needs looking at there, and a magnifier that opens the find box (nav.js;
+    without the script the box is always shown). Also the cutting master's
+    places (home="/cutting"): the first place is the page itself. -#}
+{% from "_icons.html" import icon %}
 {% set home = home or '/' %}
-<aside class="places">
-  <nav aria-label="Where the orders are">
+<div class="places-bar">
+  <nav class="places" aria-label="Where the orders are">
     <ul>
     {% for key, label in places %}
       <li><a href="{{ home if loop.first else home ~ '?v=' ~ key }}"{% if view == key %} aria-current="page"{% endif %}>
-        <span class="n num">{{ counts[key] }}</span>
         <span class="l">{{ label }}</span>
+        <span class="n num">{{ counts[key] }}</span>
         {% if alerts[key] %}<span class="flag"><span class="short">{{ alerts[key][0] }}</span><span class="long">{{ alerts[key][1] }}</span></span>{% endif %}
       </a></li>
     {% endfor %}
     </ul>
   </nav>
-  <form class="find" action="{{ home }}" role="search">
-    <label for="find">Find an order</label>
-    <div class="find-row">
-      <input id="find" type="search" name="q" value="{{ q }}" placeholder="{{ find_hint or 'Order no., name or phone' }}" autocomplete="off" enterkeyhint="search">
-      <button class="small quiet">Find</button>
-    </div>
-  </form>
-</aside>
+  <button type="button" class="find-toggle" aria-controls="find-form"
+          aria-expanded="{{ 'true' if q else 'false' }}" aria-label="{{ 'Close find' if q else 'Find an order' }}" hidden>
+    {{ icon('find') }}{{ icon('close') }}
+  </button>
+</div>
+<form id="find-form" class="find{% if q %} open{% endif %}" action="{{ home }}" role="search"{% if q %} data-searching="1"{% endif %}>
+  <label for="find">Find an order</label>
+  <div class="find-row">
+    <span class="find-box">{{ icon('find') }}<input id="find" type="search" name="q" value="{{ q }}" placeholder="{{ find_hint or 'Order no., name or phone' }}" autocomplete="off" enterkeyhint="search"></span>
+    <button class="small">Find</button>
+  </div>
+</form>

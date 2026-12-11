@@ -1,0 +1,40 @@
+{#-
+  A garment brought back for an alteration (routes/orders/alteration.py):
+  a new order, linked to the old one, which stays as it was.
+-#}
+{% extends "base.html" %}{% from "_photo.html" import photo %}{% block title %}Alteration of {{ o.order_no }}{% endblock %}{% block body %}
+<p class="back"><a href="/orders/{{ o.id }}">Back to {{ o.order_no }}</a></p>
+<form method="post" action="/orders/{{ o.id }}/alteration" enctype="multipart/form-data">
+  <input type="hidden" name="intake_token" value="{{ token }}">
+  <h1>Came back for alteration</h1>
+  <p class="note" style="margin-bottom:22px">{{ o.customer_name }} brought back {{ o.order_no }} ({{ o.garments }}). This makes a new order for the alteration. {{ o.order_no }} stays as it is, with its own money and history.</p>
+
+  <fieldset>
+    <legend>The alteration</legend>
+    <label>What's to be done
+      <input name="garments" value="Alteration: {{ o.garments }}" required autocomplete="off">
+    </label>
+    <label>Ready by
+      <input type="date" name="promised_date" value="{{ ready_by }}" required>
+    </label>
+    <div class="two">
+      <label>Price <span class="opt">optional</span><input name="total_amount" inputmode="decimal" placeholder="Free"></label>
+      <label>Paid now<input name="advance_paid" inputmode="decimal" value="0"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Who does it first</legend>
+    <label class="radio"><input type="radio" name="needs_cutting" value="" checked> <span>Straight to the tailors: nothing to cut</span></label>
+    <label class="radio"><input type="radio" name="needs_cutting" value="1"> <span>The cutting master first: it needs cutting</span></label>
+  </fieldset>
+
+  <fieldset class="panel">
+    <legend>The garment they brought back</legend>
+    <p class="note">Kept with the new order as theirs, to give back when it's collected. A photo is optional.</p>
+    {{ photo("brought_back") }}
+  </fieldset>
+
+  <button>Save alteration</button>
+</form>
+{% endblock %}

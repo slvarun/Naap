@@ -7,39 +7,58 @@
 <title>{% block title %}{{ shop_name }}{% endblock %}</title>
 <link rel="preload" href="/static/fonts/anek-telugu-latin.woff2" as="font" type="font/woff2" crossorigin>
 {#- In this order: each file may build on the ones before it, as when they
-    were one stylesheet. base: fonts, colours, frame, type. -#}
-{% for css in ['base', 'lists', 'forms', 'order', 'photos', 'intake', 'viewer', 'edit', 'board'] %}
+    were one stylesheet. base: fonts, colours, type. side: the sidebar.
+    tape: the due-date tape. -#}
+{% for css in ['base', 'side', 'tape', 'lists', 'forms', 'order', 'photos', 'intake', 'viewer', 'edit', 'board'] %}
 <link rel="stylesheet" href="/static/css/{{ css }}.css">
 {% endfor %}
 <link rel="manifest" href="/static/manifest.json">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 {#- Whoever is signed in, whether or not the route passed `who`. The menu is
     convenience only: every route checks its own roles with require(). -#}
 {% set me = who or session_of(request) %}
 {% set here = request.url.path %}
-{% macro tab(href, label) -%}
-  <a href="{{ href }}"{% if here == href or (href != '/' and here.startswith(href)) %} aria-current="page"{% endif %}>{{ label }}</a>
-{%- endmacro %}
+{% from "_icons.html" import icon %}
+{#- The sections, by role. Every route still checks its own roles. -#}
+{% if me and me.role == 'owner' %}
+  {% set sections = [('/', 'Board', 'board'), ('/cutting', 'Cutting', 'cutting'),
+       ('/stitching', 'Stitching', 'stitching'), ('/customers', 'Customers', 'customers'),
+       ('/outstanding', 'Money', 'money'), ('/staff', 'People', 'people')] %}
+{% elif me and me.role == 'cutting_master' %}
+  {% set sections = [('/cutting', 'Cutting', 'cutting'), ('/stitching', 'Stitching', 'stitching')] %}
+{% elif me %}
+  {% set sections = [('/mine', 'My work', 'mine')] %}
+{% endif %}
 {% block header %}
+{#- A phone gets a bar with a menu button; the sidebar slides in over the page
+    (nav.js; without it, #side:target). From 960px the sidebar stays put. -#}
 <header class="top">
   <div class="bar">
+    <a class="menu" href="#side" aria-controls="side" aria-expanded="false" aria-label="Menu">{{ icon('menu') }}</a>
     <a class="brand" href="/">{% block brand %}{{ shop_name }}{% endblock %}</a>
-    {% if me and me.role == 'owner' %}
-      <a class="act solid" href="/new">New order</a>
-    {% elif me %}
-      <a class="act" href="/logout">Sign out</a>
-    {% endif %}
+    {% if me and me.role == 'owner' %}<a class="act solid" href="/new">New order</a>{% endif %}
   </div>
-  {% if me and me.role == 'owner' %}
-  <nav class="tabs" aria-label="Sections">
-    {{ tab('/', 'Board') }}{{ tab('/cutting', 'Cutting') }}{{ tab('/customers', 'Customers') }}
-    {{ tab('/outstanding', 'Money') }}{{ tab('/staff', 'People') }}{{ tab('/logout', 'Sign out') }}
-  </nav>
-  {% endif %}
 </header>
-{% if me and me.role != 'owner' %}
-<div class="whobar">Signed in as {{ me.name }}, {{ me.role.replace('_',' ') }}</div>
+{% if me %}
+<nav id="side" class="side" aria-label="Sections">
+  <div class="side-head">
+    <a class="side-brand" href="/">{{ shop_name }}</a>
+    <a class="side-close" href="#" aria-label="Close the menu">{{ icon('close') }}</a>
+  </div>
+  {% if me.role == 'owner' %}<a class="act solid side-new" href="/new">New order</a>{% endif %}
+  <ul>
+  {% for href, label, ico in sections %}
+    <li><a href="{{ href }}"{% if here == href or (href != '/' and here.startswith(href)) %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span></a></li>
+  {% endfor %}
+  </ul>
+  <div class="side-foot">
+    <p class="whom">{{ me.name }}<small>{{ me.role.replace('_', ' ') }}</small></p>
+    <a href="/logout">{{ icon('signout') }}<span>Sign out</span></a>
+  </div>
+</nav>
+<a class="scrim" href="#" tabindex="-1" aria-hidden="true"></a>
 {% endif %}
 {% endblock %}
 <main>{% block body %}{% endblock %}</main>
@@ -47,6 +66,7 @@
 <script src="/static/photo-shrink.js" defer></script>
 <script src="/static/photo.js" defer></script>
 <script src="/static/forms.js" defer></script>
+<script src="/static/nav.js" defer></script>
 {% if me and me.role == 'owner' %}
 <script src="/static/draft-store.js" defer></script>
 <script src="/static/draft-banner.js" defer></script>

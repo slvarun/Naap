@@ -11,7 +11,8 @@
         <span class="who">{{ r.customer_first_name }}</span>
         <span class="when">{{ side or due(r) }}</span>
       </div>
-      <div class="line2"><span class="what">{{ r.garments }}</span></div>
+      <div class="line2"><span class="what">{{ r.garments }}</span>
+        {%- if r.alteration_of %}<span class="tags"><span class="tag alt">alteration</span></span>{% endif %}</div>
       {{ caller() if caller }}
     </div>
   </li>

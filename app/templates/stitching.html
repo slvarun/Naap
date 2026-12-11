@@ -1,0 +1,67 @@
+{#-
+  Who is stitching what, and what is waiting for a tailor (routes/stitching.py).
+  The owner and the cutting master see the same page: first names only, no
+  money. `page` is where an order opens for whoever is looking.
+-#}
+{% extends "base.html" %}{% from "board/_rows.html" import due %}{% block brand %}Stitching{% endblock %}{% block title %}Stitching{% endblock %}{% block body %}
+{% macro line(r) %}
+  <li class="row {{ 'late' if r.overdue else ('soon' if r.due_soon else '') }}">
+    <a href="{{ page }}{{ r.id }}">
+      <div class="line1">
+        <span class="no">{{ r.order_no }}</span>
+        <span class="who">{{ r.customer_first_name }}</span>
+        <span class="when">{{ due(r) }}</span>
+      </div>
+      <div class="line2"><span class="what">{{ r.garments }}</span>
+        {% if r.is_alteration %}<span class="tags"><span class="tag alt">alteration</span></span>{% endif %}</div>
+    </a>
+  </li>
+{% endmacro %}
+
+<div class="wide">
+<div class="view-head"><h1>Stitching</h1></div>
+
+<section class="tailors" aria-label="Tailors">
+{% for person, rows in people %}
+  <article class="tailor{% if not rows %} free{% endif %}">
+    <h2>{{ person }} <span class="tag {{ 'ready' if not rows else '' }}">{% if not rows %}free{% else %}on {{ rows[0].order_no }}{% if rows|length > 1 %} and {{ rows|length - 1 }} more{% endif %}{% endif %}</span></h2>
+    {% if rows %}<ul class="list">{% for r in rows %}{{ line(r) }}{% endfor %}</ul>
+    {% else %}<p class="note">Nothing on. Can take the next one from the queue.</p>{% endif %}
+  </article>
+{% else %}
+  <p class="empty">No tailors yet. Add them on the People screen.</p>
+{% endfor %}
+</section>
+
+<section class="group" id="waiting">
+  <h2><span>Waiting for a tailor</span> <span class="num">{{ waiting|length }}</span></h2>
+  <p class="view-note">Cut, and nobody on it. Tailors take these themselves from their screen, soonest due first, or pick one here.</p>
+  {% if waiting %}
+  <ul class="list">
+  {% for r in waiting %}
+    <li class="row {{ 'late' if r.overdue else ('soon' if r.due_soon else '') }}">
+      <div class="in">
+        <div class="line1">
+          <a class="no" href="{{ page }}{{ r.id }}">{{ r.order_no }}</a>
+          <span class="who">{{ r.customer_first_name }}</span>
+          <span class="when">{{ due(r) }}</span>
+        </div>
+        <div class="line2"><span class="what">{{ r.garments }}</span>
+          {% if r.is_alteration %}<span class="tags"><span class="tag alt">alteration</span></span>{% endif %}</div>
+        <form method="post" action="/orders/{{ r.id }}/assign" class="inline assign-row">
+          <select name="assigned_to" aria-label="Who will stitch {{ r.order_no }}" required data-save-on-pick>
+            <option value="" disabled selected>Give it to…</option>
+            {% for w in staff %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+          </select>
+          <noscript><button class="small">Give</button></noscript>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty slim">Nothing waiting. Everything cut has a tailor.</p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

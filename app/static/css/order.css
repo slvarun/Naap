@@ -1,47 +1,120 @@
-/* -------------------------------------------------------- one order */
-.ohead{display:flex;align-items:flex-start;gap:12px;margin-bottom:4px}
-.ohead .no{font-size:40px;line-height:1}
-.ohead .state{margin-top:6px}
+/* ============================================================ one order
+   The owner's page and the cutting master's share this frame. At the top,
+   the order is a garment tag: a coloured stub with the punched hole, the
+   order number and its status, torn along a perforation from the details.
+   The stub's colour is the status: silk while it is being made, green when
+   it is done, slate once collected; a red foot when it is late. Below on a
+   phone, beside it on a wide screen: what can be done to it (status,
+   money, cutting). Then everything else about it. */
+main:has(.order){max-width:1080px}
+.order{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"tag" "alerts" "side" "rest";
+  gap:0;align-items:start}
+.otag{grid-area:tag}.o-alerts{grid-area:alerts}.o-side{grid-area:side}.o-rest{grid-area:rest}
+.o-alerts:empty{display:none}
+@media (min-width:960px){
+  .order{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"tag side" "alerts side" "rest side";
+    column-gap:28px}
+  .o-side{grid-row:1 / span 3}
+}
+
+/* --------------------------------------------------------------- the tag */
+.otag{--stub:var(--silk);display:flex;margin:0 0 18px;border:1.5px solid var(--silk-line);
+  border-radius:18px;background:#fff;overflow:hidden;min-width:0}
+.otag.s-done{--stub:#1f6a43}
+.otag.s-collected{--stub:#3d4863}
+.stub{position:relative;flex:none;width:96px;display:flex;flex-direction:column;align-items:center;
+  gap:8px;padding:30px 8px 16px;background:var(--stub);color:#fff;text-align:center}
+/* the punched hole, with its reinforcing ring */
+.stub::before{content:"";position:absolute;top:11px;left:50%;width:12px;height:12px;margin-left:-6px;
+  border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.28)}
+.otag.late .stub{box-shadow:inset 0 -7px 0 var(--late)}
+.stub .no{margin:0;font-size:31px;line-height:1;color:#fff;overflow-wrap:anywhere}
+.stub .state{font-size:13.5px;line-height:1.2;font-weight:600;padding:4px 9px;border-radius:999px;
+  background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.tag-body{flex:1;min-width:0;padding:12px 14px 6px 16px;border-left:2px dashed var(--silk-line);
+  margin-left:-1px}
+.who-line{display:flex;align-items:flex-start;gap:10px}
+.cust{flex:1;min-width:0;font-size:21px;line-height:1.2;font-weight:650;margin:2px 0 0}
+.cust a{text-decoration:none;color:var(--ink)}
+.cust a:hover{color:var(--silk)}
+.who-line .edit{flex:none;min-height:38px;padding:6px 14px;font-size:15px}
+.phone{font-size:17px;color:var(--dim);font-variant-numeric:tabular-nums;margin:2px 0 0}
+.phone a{color:inherit;text-decoration:none}
+.made{font-size:18px;line-height:1.35;margin:10px 0 8px}
+dl.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);margin:0;font-size:16px}
+dl.facts > div{display:contents}
+dl.facts dt,dl.facts dd{padding:7px 0;border-top:1px solid var(--line)}
+dl.facts dt{color:var(--dim);padding-right:16px}
+dl.facts dd{margin:0;min-width:0}
+dl.facts .quiet{color:var(--dim)}
 .state{font-size:15px;padding:5px 12px;border-radius:999px;background:var(--silk-soft);
   color:var(--silk-deep);white-space:nowrap}
 .state.done{background:var(--okbg);color:var(--ok)}
 .state.collected{background:#e8edf5;color:#2f3d57}
-.cust{font-size:20px;font-weight:600;margin:6px 0 0}
-.cust a{text-decoration:none}
-.phone{font-size:17px;color:var(--dim);font-variant-numeric:tabular-nums}
-.made{font-size:18px;margin:10px 0 4px}
-dl.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 14px;font-size:16px}
-dl.facts dt{color:var(--dim)}
-dl.facts dd{margin:0}
-.seg{display:flex;gap:6px;background:#fff;border-radius:14px;padding:5px;
+/* Edit order's heading: the number and its status, plainly */
+.ohead{display:flex;align-items:flex-start;gap:12px;margin-bottom:4px}
+.ohead .no{font-size:40px;line-height:1}
+.ohead .state{margin-top:6px}
+@media (min-width:960px){
+  .stub{width:118px;padding-top:34px}
+  .stub .no{font-size:38px}
+  .tag-body{padding:16px 20px 8px 22px}
+  .cust{font-size:24px}
+}
+
+/* ------------------------------------------------------ the side column */
+.o-side .panel{margin:0 0 14px}
+.o-side .panel h2{font-size:17px;margin-bottom:10px}
+.seg{display:flex;gap:4px;background:#fff;border-radius:14px;padding:4px;
   box-shadow:inset 0 0 0 1.5px var(--silk-line)}
-.seg form{flex:1;margin:0}
-.seg button{margin:0;min-height:48px;padding:8px 4px;background:transparent;color:var(--silk-deep);
+.seg form{flex:1;margin:0;min-width:0}
+.seg button{margin:0;min-height:48px;padding:8px 2px;background:transparent;color:var(--silk-deep);
   font-size:16px;border-radius:10px}
 .seg button.on{background:var(--silk);color:#fff}
-.money{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 12px}
-.money div{display:flex;flex-direction:column}
+.seg .s-done button.on{background:#1f6a43}
+.seg .s-collected button.on{background:#3d4863}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px;background:#fff;
+  border-radius:12px;overflow:hidden}
+.money div{display:flex;flex-direction:column;padding:10px 12px;min-width:0}
+.money div + div{border-left:1px solid var(--silk-line)}
 .money small{font-size:14px;color:var(--dim)}
-.money b{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.money b{font-size:21px;font-weight:700;font-stretch:88%;font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere}
+.money .due{background:var(--latebg)}
 .money .due b{color:var(--late)}
+.money .clear b{color:var(--ok)}
+.o-side .two label{margin-bottom:10px}
+.o-side .note{margin-bottom:0}
+ul.alts{list-style:none;margin:0 0 10px;padding:0}
+ul.alts li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--silk-line)}
+ul.alts li:last-child{border-bottom:0}
+ul.alts .no{font-size:18px}
 
+/* ------------------------------------------------------------- the rest */
+.o-rest > section{margin-bottom:28px}
+.o-rest h2{display:flex;align-items:baseline;gap:8px}
 ul.things{list-style:none;margin:0;padding:0}
-ul.things li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.things li{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 0;
+  border-bottom:1px solid var(--line)}
 ul.things li:last-child{border-bottom:0}
 ul.things li.back{color:var(--dim)}
-ul.things li span{flex:1}
+ul.things li > span:first-child{flex:1;min-width:10em}
 ul.things img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block}
 ul.things form{margin:0}
 
 .slips{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;margin:0 0 12px}
-.slips figure{margin:0;flex:0 0 46%;min-width:150px}
+.slips figure{margin:0;flex:0 0 46%;min-width:150px;max-width:260px}
 .slips img{width:100%;border-radius:10px;display:block;border:1px solid var(--line)}
 .slips figcaption{font-size:14px;color:var(--dim);margin-top:5px;line-height:1.35}
 
-ol.log{list-style:none;margin:0;padding:0;font-size:16px}
-ol.log li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-ol.log li:last-child{border-bottom:0}
-ol.log time{color:var(--dim);min-width:7.5em;font-variant-numeric:tabular-nums}
+/* history: a thread down the left, a knot at each change */
+ol.log{list-style:none;margin:0;padding:0 0 0 18px;font-size:16px;position:relative}
+ol.log::before{content:"";position:absolute;left:4px;top:12px;bottom:12px;width:2px;background:var(--silk-line)}
+ol.log li{position:relative;display:flex;flex-wrap:wrap;gap:2px 14px;padding:7px 0}
+ol.log li::before{content:"";position:absolute;left:-18px;top:14px;width:10px;height:10px;border-radius:50%;
+  background:#fff;box-shadow:inset 0 0 0 2px var(--silk)}
+ol.log li.alt::before{background:var(--tape);box-shadow:inset 0 0 0 2px var(--tape-ink)}
+ol.log time{color:var(--dim);min-width:8.5em;font-variant-numeric:tabular-nums}
 
 /* ---------------------------------------------------- the message */
 .draft{background:#e7f5ee;border-radius:4px 16px 16px 16px;padding:14px 16px;margin:0 0 14px;

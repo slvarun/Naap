@@ -14,8 +14,8 @@ from types import SimpleNamespace  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
-from tests.smoke import (board_photos, customers, delete, edit, notes,  # noqa: E402
-                         orders, photos, twice)
+from tests.smoke import (alterations, board_photos, customers, delete,  # noqa: E402
+                         edit, notes, orders, photos, twice)
 from tests.smoke.fake_storage import fake_storage  # noqa: E402
 
 check = Checks()
@@ -25,7 +25,7 @@ with TestClient(app, base_url="https://testserver") as c:
     for section in (orders, customers, board_photos):
         section.run(c, check, s)
     with fake_storage():
-        for section in (photos, twice, edit, notes, delete):
+        for section in (photos, twice, edit, notes, delete, alterations):
             section.run(c, check, s)
 
     print("\nhealth")

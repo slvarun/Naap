@@ -1,0 +1,20 @@
+{#- The measuring tape: unfinished work by due date (routes/board/tape.py).
+    A red cap for late, the next seven days along the tape with today
+    notched, a cap for later. Each count is a pin stuck in its day; a day
+    with nothing has no pin. Tapping a pin jumps to that day's heading.
+    `tape_label` names it for a screen reader. -#}
+<nav class="tape" aria-label="{{ tape_label }}">
+  <ol>
+  {% for m in tape %}
+    {% set cap = m.key in ('late', 'later') %}
+    <li class="m {{ m.key }}{% if m.late %} late{% endif %}{% if m.today %} today{% endif %}{% if not m.count %} zero{% endif %}{% if cap %} cap{% endif %}">
+      {% if m.count %}<a class="m-in" href="#{{ m.key }}" aria-label="{{ m.count }} {{ 'late' if m.late else ('due later' if m.key == 'later' else 'due ' ~ m.label|lower ~ ' ' ~ m.date) }}">
+      {%- else %}<span class="m-in">{% endif %}
+        <span class="pin">{% if m.count %}<b class="num">{{ m.count }}</b>{% endif %}</span>
+        <span class="strip">{% if cap %}{{ m.label }}{% else %}<span class="num">{{ m.date }}</span>{% endif %}</span>
+        <span class="day">{% if not cap %}{{ m.label }}{% endif %}</span>
+      {% if m.count %}</a>{% else %}</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</nav>

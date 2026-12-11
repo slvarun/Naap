@@ -36,6 +36,12 @@ async def order_detail(request: Request, oid: str, edited: int | None = None,
         o["customer_id"],
     )
     log = await db.fetch("select * from status_log where order_id = $1 order by at desc", oid)
+    # Linked both ways: what this came back from, and what came back from it.
+    altered_from = o["alteration_of"] and await db.fetchrow(
+        "select id, order_no from orders where id = $1", o["alteration_of"])
+    alterations = await db.fetch(
+        """select id, order_no, status, promised_date from orders
+           where alteration_of = $1 order by created_at""", oid)
 
     item_photos = await photos.of_items([r["id"] for r in items])
     slip_urls = {r["id"]: await storage.signed_url(r["photo_key"]) for r in slips}
@@ -55,5 +61,6 @@ async def order_detail(request: Request, oid: str, edited: int | None = None,
             "days_left": (o["promised_date"] - shop_today()).days,
             "edited": edited,
             "notes": await notes_for(oid), "problem": problem, "added": added,
+            "altered_from": altered_from, "alterations": alterations,
         },
     )

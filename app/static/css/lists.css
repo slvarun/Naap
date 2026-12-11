@@ -1,31 +1,3 @@
-/* ------------------------------------------------------------ the tape */
-.tape{margin:0 -16px 14px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
-.tape::-webkit-scrollbar{display:none}
-.tape ol{display:flex;list-style:none;margin:0;padding:0;min-width:max-content;
-  background:var(--tape);color:var(--tape-ink);border-radius:6px;
-  box-shadow:inset 0 -1px 0 rgba(43,33,0,.25),0 1px 0 rgba(43,33,0,.08)}
-.tape li{position:relative;min-width:38px;flex:1 1 0}
-.tape li + li{border-left:1.5px solid rgba(43,33,0,.55)}
-/* the graduations: a short tick every quarter, a mid tick at the half */
-.tape li::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none;
-  background:
-    linear-gradient(90deg,transparent calc(50% - .75px),rgba(43,33,0,.55) calc(50% - .75px),
-      rgba(43,33,0,.55) calc(50% + .75px),transparent calc(50% + .75px)) bottom/100% 11px no-repeat,
-    repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(43,33,0,.4) calc(25% - 1px) 25%)
-      bottom/100% 6px no-repeat}
-.tape a,.tape span.mark{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-  min-height:76px;padding:7px 4px 16px;color:inherit;text-decoration:none}
-.tape .day{font-size:12.5px;line-height:1.1;white-space:nowrap}
-.tape .date{font-size:13px;line-height:1.1;opacity:.75}
-.tape .count{font-size:25px;line-height:1;font-weight:750;font-stretch:80%;margin-top:4px}
-.tape .zero .count{visibility:hidden}
-.tape li.today::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--tape-ink)}
-.tape li.today .day{font-weight:700}
-.tape li.late{background:var(--late);color:#fff;border-radius:6px 0 0 6px}
-.tape li.late::after{display:none}
-.tape li.late.zero{background:transparent;color:var(--tape-ink)}
-.tape li.later{border-radius:0 6px 6px 0}
-.tape a:active{background:rgba(43,33,0,.12)}
 .summary{font-size:16px;color:var(--dim);margin:0 0 18px}
 .summary b{color:var(--late);font-weight:650}
 
@@ -60,3 +32,4 @@
 .row .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .row .acts form{margin:0}
 
+.tag.alt{background:#fff4cc;color:#6b4e00;box-shadow:inset 0 0 0 1.5px #f0d47a}

@@ -17,7 +17,7 @@ runs against the LIVE Supabase database: every click is real data.
 Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
 throwaway Postgres. They REFUSE any non-local host and refuse to empty any
 database not named `*_test`. Never point them at Supabase. Suites:
-`tests.smoke_test` (134), `tests.perm_test` (96), `tests.login_test` (57),
+`tests.smoke_test` (148), `tests.perm_test` (116), `tests.login_test` (57),
 `tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
@@ -50,10 +50,23 @@ The owner's board is three places (`routes/board/`): In work (with the tape,
 grouped by day), Ready, Collected (last 30 days), plus a find box over every
 order. It reads `orders` directly: `live_orders` was made with `o.*` in 001,
 and Postgres froze its columns then, so it has no `assigned_to`.
-The cutting master's screen is his three places (`routes/cutting/screen.py`):
-To cut (the tape, with slips), To assign, Stitching, plus a find box that
-matches only what `cutting_order` shows him (never a surname or phone).
-It reuses the board's sidebar (`board/_places.html`, `home="/cutting"`).
+The cutting master's screen is his two places (`routes/cutting/screen.py`):
+To cut (the tape, with slips) and To assign, plus a find box that matches
+only what `cutting_order` shows him (never a surname or phone). It reuses
+the board's strip of places (`board/_places.html`, `home="/cutting"`).
+Sections are a sidebar (`base.html`, `side.css`; on a phone a menu button
+slides it in, `nav.js`), by role: the owner's six, the cutting master's
+Cutting and Stitching, a tailor's My work. Find opens from a magnifier.
+Stitching (`routes/stitching.py`, owner and cutting master) lists every
+tailor with what they're on, and the cut orders waiting for one.
+A cut order with nobody on it is in the tailors' queue on `/mine`: a tailor
+takes one (`/orders/{id}/claim`, workers only) or puts their own back
+(`/release`). One unfinished order at a time, for taking only: the cutting
+master may still give a busy tailor more. Taking is not logged or counted.
+An alteration is a new order linked to the old (`orders.alteration_of`,
+007, `routes/orders/alteration.py`); the old order is never reopened. She
+chooses each time whether it needs cutting: if not, it is marked cut at once
+and goes straight to the queue. The garment brought back is a received item.
 A tailor is chosen only once an order is cut: `/orders/{id}/assign` refuses
 otherwise (taking a tailor off is always allowed). Picking from the list
 saves it (`data-save-on-pick` in forms.js); there is no Assign button.

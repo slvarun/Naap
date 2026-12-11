@@ -1,140 +1,174 @@
+{#-
+  The owner's page for one order (routes/orders/detail.py). The tag at the
+  top says what it is; the side column is what she does to it; the rest is
+  everything kept about it. Layout in css/order.css.
+-#}
 {% extends "base.html" %}{% from "_photo.html" import shots %}{% block title %}{{ o.order_no }}, {{ o.customer_name }}{% endblock %}{% block body %}
+{% set late = o.status == 'not_done' and days_left < 0 %}
+<div class="order">
 
-<section>
-  <div class="ohead">
+<header class="otag s-{{ o.status }}{% if late %} late{% endif %}">
+  <div class="stub">
     <h1 class="no">{{ o.order_no }}</h1>
-    <span class="state {{ o.status }}">{{ o.status.replace('_',' ') }}</span>
-    <a class="btn small quiet edit" href="/orders/{{ o.id }}/edit">Edit order</a>
+    <span class="state">{{ {'not_done': 'Being made', 'done': 'Done', 'collected': 'Collected'}[o.status] }}</span>
   </div>
-  {% if edited is not none %}
-  <p class="alert ok">{% if edited %}Saved. The change{{ '' if edited == 1 else 's' }} {{ 'is' if edited == 1 else 'are' }} in History below.{% else %}Nothing was changed.{% endif %}</p>
-  {% endif %}
-  <p class="cust"><a href="/customers/{{ o.customer_id }}">{{ o.customer_name }}</a></p>
-  <p class="phone">{{ o.customer_phone }}</p>
-  <p class="made">{{ o.garments }}</p>
-  <dl class="facts">
-    <dt>Ready by</dt><dd>{{ o.promised_date.strftime('%A %d %B') }}{% if o.status == 'not_done' %}
-      {%- if days_left < 0 %}, <span class="when late">{{ -days_left }} day{{ '' if days_left == -1 else 's' }} late</span>
-      {%- elif days_left == 0 %}, <span class="when soon">today</span>
-      {%- elif days_left == 1 %}, <span class="when soon">tomorrow</span>{% endif %}{% endif %}</dd>
-    {% if o.with_whom %}<dt>With</dt><dd>{{ o.with_whom }}</dd>{% endif %}
-  </dl>
-
-  {% if stale_measurement %}
-  <p class="alert">Measurements were last taken in {{ (slips[0] if slips else on_file).taken_on.strftime('%B %Y') }}. Check them again before cutting.</p>
-  {% endif %}
-  {% if pending_returns and o.status == 'done' %}
-  <p class="alert late">Give back {{ pending_returns|length }} thing{{ '' if pending_returns|length == 1 else 's' }} of theirs when this is collected.</p>
-  {% endif %}
-</section>
-
-<section class="panel">
-  <h2>Status</h2>
-  <div class="seg">
-    {% for s, label in [('not_done','Not done'),('done','Done'),('collected','Collected')] %}
-    <form method="post" action="/orders/{{ o.id }}/status">
-      <input type="hidden" name="status" value="{{ s }}">
-      <button class="{% if o.status == s %}on{% endif %}" {% if o.status == s %}disabled aria-pressed="true"{% endif %}>{{ label }}</button>
-    </form>
-    {% endfor %}
-  </div>
-  <label for="with_whom" style="margin:16px 0 0">Who is making it</label>
-  <form method="post" action="/orders/{{ o.id }}/with" class="inline">
-    <input id="with_whom" name="with_whom" value="{{ o.with_whom or '' }}" list="tailors" placeholder="Nobody yet">
-    <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
-    <button class="quiet">Save</button>
-  </form>
-  {% if o.status == 'done' %}
-  <a class="btn wa" href="/orders/{{ o.id }}/message">Message {{ o.customer_name.split()[0] }} that it's ready</a>
-  {% endif %}
-</section>
-
-<section class="panel">
-  <h2>Money</h2>
-  {% if o.total_amount %}
-  <div class="money">
-    <div><small>Total</small><b>{{ o.total_amount|rupees }}</b></div>
-    <div><small>Paid</small><b>{{ o.advance_paid|rupees }}</b></div>
-    <div class="{% if o.balance > 0 %}due{% endif %}"><small>Still to pay</small><b>{{ o.balance|rupees }}</b></div>
-  </div>
-  {% else %}
-  <p>No price set yet.</p>
-  {% endif %}
-  <form method="post" action="/orders/{{ o.id }}/payment">
-    <div class="two">
-      <label>Total<input name="total_amount" inputmode="decimal" placeholder="{{ '{:,.0f}'.format(o.total_amount) if o.total_amount else 'Not set' }}"></label>
-      <label>Paid so far<input name="advance_paid" inputmode="decimal" placeholder="{{ '{:,.0f}'.format(o.advance_paid) }}"></label>
+  <div class="tag-body">
+    <div class="who-line">
+      <p class="cust"><a href="/customers/{{ o.customer_id }}">{{ o.customer_name }}</a></p>
+      <a class="btn small quiet edit" href="/orders/{{ o.id }}/edit">Edit order</a>
     </div>
-    <label>Payment
-      <select name="payment">
-        {% for p, label in [('unpaid','Unpaid'),('part_paid','Part paid'),('settled','Settled')] %}
-        <option value="{{ p }}" {% if o.payment == p %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button>Update payment</button>
-  </form>
-  <p class="note">Collected does not mean paid. Nothing is ever sent to the customer about money.</p>
-</section>
-
-{% if items %}
-<section>
-  <h2>Theirs, with us</h2>
-  <ul class="things">
-  {% for r in items %}
-    <li class="{% if r.returned_at %}back{% endif %}">
-      <span>{{ r.kind }}</span>
-      {{ shots(item_photos.get(r.id, []), r.kind) }}
-      {% if r.to_return and not r.returned_at %}
-        <form method="post" action="/orders/{{ o.id }}/return/{{ r.id }}">
-          <button class="small quiet">Given back</button>
-        </form>
-      {% elif r.returned_at %}<span class="tag ready">given back</span>{% endif %}
-    </li>
-  {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-{% if slips %}
-<section id="measurements">
-  <h2>Measurements</h2>
-  {% if added == 'slip' %}<p class="alert ok">Measurement slip added.</p>{% endif %}
-  <div class="slips">
-  {% for s in slips %}
-    {% if slip_urls[s.id] %}
-    <figure>
-      <a href="{{ slip_urls[s.id] }}"><img src="{{ slip_urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
-      <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}{% if s.note %}<br>{{ s.note }}{% endif %}</figcaption>
-    </figure>
-    {% endif %}
-  {% endfor %}
+    <p class="phone"><a href="tel:{{ o.customer_phone }}">{{ o.customer_phone }}</a></p>
+    <p class="made">{{ o.garments }}</p>
+    <dl class="facts">
+      <div><dt>Ready by</dt><dd>{{ o.promised_date.strftime('%a %d %b') }}{% if o.status == 'not_done' %}
+        {%- if days_left < 0 %}, <span class="when late">{{ -days_left }} day{{ '' if days_left == -1 else 's' }} late</span>
+        {%- elif days_left == 0 %}, <span class="when soon">today</span>
+        {%- elif days_left == 1 %}, <span class="when soon">tomorrow</span>{% endif %}{% endif %}</dd></div>
+      <div><dt>Cut</dt><dd>{% if o.cut_at %}{{ o.cut_at | clock }}{% else %}<span class="quiet">Not yet</span>{% endif %}</dd></div>
+      <div><dt>With</dt><dd>{% if o.with_whom %}{{ o.with_whom }}{% else %}<span class="quiet">Nobody yet</span>{% endif %}</dd></div>
+      {% if altered_from %}<div><dt>Alteration of</dt><dd><a href="/orders/{{ altered_from.id }}">{{ altered_from.order_no }}</a></dd></div>{% endif %}
+    </dl>
   </div>
-</section>
-{% else %}
-<section id="measurements">
-  <h2>Measurements</h2>
-  {% if on_file %}
-  <p class="alert">No slip was taken with this order. The latest on {{ o.customer_name.split()[0] }}'s file is from {{ on_file.taken_on.strftime('%d %b %Y') }}{% if on_file.order_no %} ({{ on_file.order_no }}){% endif %}.
-    <a href="/customers/{{ o.customer_id }}">See it on their page</a>, or add one with <a href="/orders/{{ o.id }}/edit">Edit order</a>.</p>
-  {% else %}
-  <p class="alert late">No measurement slip on file for {{ o.customer_name.split()[0] }}. <a href="/orders/{{ o.id }}/edit">Add one with Edit order</a>{% if not o.cut_at %} before it is cut{% endif %}.</p>
+</header>
+
+<div class="o-alerts">
+  {%- if edited is not none %}
+  <p class="alert ok">{% if edited %}Saved. The change{{ '' if edited == 1 else 's' }} {{ 'is' if edited == 1 else 'are' }} in History below.{% else %}Nothing was changed.{% endif %}</p>
+  {%- endif %}
+  {%- if stale_measurement %}
+  <p class="alert">Measurements were last taken in {{ (slips[0] if slips else on_file).taken_on.strftime('%B %Y') }}. Check them again before cutting.</p>
+  {%- endif %}
+  {%- if pending_returns and o.status == 'done' %}
+  <p class="alert late">Give back {{ pending_returns|length }} thing{{ '' if pending_returns|length == 1 else 's' }} of theirs when this is collected.</p>
+  {%- endif -%}
+</div>
+
+<div class="o-side">
+  <section class="panel">
+    <h2>Status</h2>
+    <div class="seg">
+      {% for s, label in [('not_done','Not done'),('done','Done'),('collected','Collected')] %}
+      <form method="post" action="/orders/{{ o.id }}/status" class="s-{{ s }}">
+        <input type="hidden" name="status" value="{{ s }}">
+        <button class="{% if o.status == s %}on{% endif %}" {% if o.status == s %}disabled aria-pressed="true"{% endif %}>{{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    <label for="with_whom" style="margin:16px 0 0">Who is making it</label>
+    <form method="post" action="/orders/{{ o.id }}/with" class="inline">
+      <input id="with_whom" name="with_whom" value="{{ o.with_whom or '' }}" list="tailors" placeholder="Nobody yet">
+      <datalist id="tailors">{% for t in tailors %}<option value="{{ t }}">{% endfor %}</datalist>
+      <button class="quiet">Save</button>
+    </form>
+    {% if o.status == 'done' %}
+    <a class="btn wa" href="/orders/{{ o.id }}/message">Message {{ o.customer_name.split()[0] }} that it's ready</a>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Money</h2>
+    {% if o.total_amount %}
+    <div class="money">
+      <div><small>Total</small><b>{{ o.total_amount|rupees }}</b></div>
+      <div><small>Paid</small><b>{{ o.advance_paid|rupees }}</b></div>
+      <div class="{{ 'due' if o.balance > 0 else 'clear' }}"><small>To pay</small><b>{{ o.balance|rupees }}</b></div>
+    </div>
+    {% else %}
+    <p>No price set yet.</p>
+    {% endif %}
+    <form method="post" action="/orders/{{ o.id }}/payment">
+      <div class="two">
+        <label>Total<input name="total_amount" inputmode="decimal" placeholder="{{ '{:,.0f}'.format(o.total_amount) if o.total_amount else 'Not set' }}"></label>
+        <label>Paid so far<input name="advance_paid" inputmode="decimal" placeholder="{{ '{:,.0f}'.format(o.advance_paid) }}"></label>
+      </div>
+      <label>Payment
+        <select name="payment">
+          {% for p, label in [('unpaid','Unpaid'),('part_paid','Part paid'),('settled','Settled')] %}
+          <option value="{{ p }}" {% if o.payment == p %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button>Update payment</button>
+    </form>
+    <p class="note">Collected does not mean paid. Nothing is ever sent to the customer about money.</p>
+  </section>
+
+  {% if alterations or o.status != 'not_done' %}
+  <section class="panel" id="alterations">
+    <h2>Alterations</h2>
+    {% if alterations %}
+    <ul class="alts">
+      {% for a in alterations %}
+      <li><a class="no" href="/orders/{{ a.id }}">{{ a.order_no }}</a>
+        <span>{{ {'not_done': 'being made', 'done': 'done', 'collected': 'collected'}[a.status] }}, ready by {{ a.promised_date.strftime('%d %b') }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if o.status != 'not_done' %}
+    <a class="btn quiet" href="/orders/{{ o.id }}/alteration">Came back for alteration</a>
+    <p class="note">Makes a new order for it. This one stays as it is.</p>
+    {% endif %}
+  </section>
   {% endif %}
-</section>
-{% endif %}
+</div>
 
-{% include "_notes.html" %}
+<div class="o-rest">
+  {% if items %}
+  <section>
+    <h2>Theirs, with us</h2>
+    <ul class="things">
+    {% for r in items %}
+      <li class="{% if r.returned_at %}back{% endif %}">
+        <span>{{ r.kind }}</span>
+        {{ shots(item_photos.get(r.id, []), r.kind) }}
+        {% if r.to_return and not r.returned_at %}
+          <form method="post" action="/orders/{{ o.id }}/return/{{ r.id }}">
+            <button class="small quiet">Given back</button>
+          </form>
+        {% elif r.returned_at %}<span class="tag ready">given back</span>{% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
-{% if log %}
-<section>
-  <h2>History</h2>
-  <ol class="log">
-  {% for l in log %}
-    <li><time>{{ l.at | clock }}</time>
-      {% if l.source == 'edit' %}<span>Edited: {{ l.note }}</span>
-      {% else %}<span>{{ (l.from_status or 'new').replace('_',' ') }} → {{ l.to_status.replace('_',' ') }}{% if l.with_whom %}, {{ l.with_whom }}{% endif %}</span>{% endif %}</li>
-  {% endfor %}
-  </ol>
-</section>
-{% endif %}
+  <section id="measurements">
+    <h2>Measurements</h2>
+    {% if added == 'slip' %}<p class="alert ok">Measurement slip added.</p>{% endif %}
+    {% if slips %}
+    <div class="slips">
+    {% for s in slips %}
+      {% if slip_urls[s.id] %}
+      <figure>
+        <a href="{{ slip_urls[s.id] }}"><img src="{{ slip_urls[s.id] }}" alt="Measurement slip from {{ s.taken_on.strftime('%d %B %Y') }}"></a>
+        <figcaption>{{ s.taken_on.strftime('%d %b %Y') }}{% if s.note %}<br>{{ s.note }}{% endif %}</figcaption>
+      </figure>
+      {% endif %}
+    {% endfor %}
+    </div>
+    {% elif on_file %}
+    <p class="alert">No slip was taken with this order. The latest on {{ o.customer_name.split()[0] }}'s file is from {{ on_file.taken_on.strftime('%d %b %Y') }}{% if on_file.order_no %} ({{ on_file.order_no }}){% endif %}.
+      <a href="/customers/{{ o.customer_id }}">See it on their page</a>, or add one with <a href="/orders/{{ o.id }}/edit">Edit order</a>.</p>
+    {% else %}
+    <p class="alert late">No measurement slip on file for {{ o.customer_name.split()[0] }}. <a href="/orders/{{ o.id }}/edit">Add one with Edit order</a>{% if not o.cut_at %} before it is cut{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  {% include "_notes.html" %}
+
+  {% if log %}
+  <section>
+    <h2>History</h2>
+    <ol class="log">
+    {% for l in log %}
+      <li{% if l.source == 'alteration' %} class="alt"{% endif %}><time>{{ l.at | clock }}</time>
+        {% if l.source == 'edit' %}<span>Edited: {{ l.note }}</span>
+        {% elif l.source == 'alteration' %}<span>Came back for alteration of {{ l.note }}</span>
+        {% else %}<span>{{ (l.from_status or 'new').replace('_',' ') }} → {{ l.to_status.replace('_',' ') }}{% if l.with_whom %}, {{ l.with_whom }}{% endif %}</span>{% endif %}</li>
+    {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+</div>
+</div>
 {% endblock %}

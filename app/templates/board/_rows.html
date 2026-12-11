@@ -40,8 +40,9 @@
 
 {% macro tags(o, tailor=true, money=false) %}
   {% set owed = money and o.balance and o.balance > 0 %}
-  {% if (tailor and o.with_whom) or o.items_to_return or owed %}
+  {% if (tailor and o.with_whom) or o.items_to_return or owed or o.alteration_of %}
   <span class="tags">
+    {% if o.alteration_of %}<span class="tag alt">alteration</span>{% endif %}
     {% if tailor and o.with_whom %}<span class="tag">{{ o.with_whom }}</span>{% endif %}
     {% if o.items_to_return %}<span class="tag warn">{{ o.items_to_return }} of theirs to return</span>{% endif %}
     {% if owed %}<span class="tag due">{{ o.balance|rupees }} to pay</span>{% endif %}

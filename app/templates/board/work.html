@@ -1,22 +1,6 @@
 {% import "board/_rows.html" as b with context %}
 
-{#- The measuring tape: unfinished work by due date. Late on the left in red,
-    today at the marked segment, a week of graduations, then later. Tapping a
-    mark jumps to that day's heading below. -#}
-<nav class="tape" aria-label="Work due, by day">
-  <ol>
-  {% for m in tape %}
-    <li class="{{ m.key }}{% if m.late %} late{% endif %}{% if m.today %} today{% endif %}{% if not m.count %} zero{% endif %}">
-      {% if m.count %}<a href="#{{ m.key }}" aria-label="{{ m.count }} {{ 'late' if m.late else 'due ' ~ m.label|lower }}">
-      {%- else %}<span class="mark">{% endif %}
-        <span class="day">{{ m.label }}</span>
-        {% if m.date %}<span class="date num">{{ m.date }}</span>{% endif %}
-        <span class="count num">{{ m.count }}</span>
-      {% if m.count %}</a>{% else %}</span>{% endif %}
-    </li>
-  {% endfor %}
-  </ol>
-</nav>
+{% set tape_label = "Work due, by day" %}{% include "board/_tape.html" %}
 {% for g in groups %}
 <section class="group{% if g.late %} late{% endif %}" id="{{ g.key }}">
   <h2><span>{{ g.title }}</span> <span class="num">{{ g.rows|length }}</span></h2>

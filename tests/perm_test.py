@@ -68,7 +68,7 @@ def login(c, name, pin):
 
 OWNER_ONLY = ["/customers?q=a", "/customers/suggest?phone=9876", "/outstanding", "/new",
               "/staff", f"/orders/{OID}", f"/orders/{OID}/message", f"/orders/{OID}/photos",
-              f"/orders/{OID}/edit", f"/orders/{OID}/delete"]
+              f"/orders/{OID}/edit", f"/orders/{OID}/delete", f"/orders/{OID}/alteration"]
 CUTTER_OK = ["/cutting"]
 
 with TestClient(app, base_url="https://testserver") as c:
@@ -96,6 +96,8 @@ with TestClient(app, base_url="https://testserver") as c:
     check("worker cannot change payment", r.headers.get("location") == "/")
     r = c.get("/cutting", follow_redirects=False)
     check("worker blocked from the cutting queue", r.headers.get("location") == "/")
+    r = c.get("/stitching", follow_redirects=False)
+    check("worker blocked from Stitching", r.headers.get("location") == "/")
 
     print("\nwhat a worker actually sees")
     r = c.get("/mine")
@@ -117,11 +119,18 @@ with TestClient(app, base_url="https://testserver") as c:
         r = c.get(path, follow_redirects=False)
         check(f"cutter blocked from {path.split('?')[0]}",
               r.status_code == 303 and r.headers.get("location") == "/", r.status_code)
-    for v in ("assign", "stitching"):
-        r = c.get(f"/cutting?v={v}")
-        check(f"his '{v}' place opens, first names only, no phone or money",
+    for path in ("/cutting?v=assign", "/stitching"):
+        r = c.get(path)
+        check(f"{path} opens for him, first names only, no phone or money",
               r.status_code == 200 and "Reddy" not in r.text and "9876543210" not in r.text
               and "₹" not in r.text, r.status_code)
+    r = c.get("/cutting?v=stitching", follow_redirects=False)
+    check("his old Stitching place goes to the Stitching page",
+          r.status_code == 303 and r.headers.get("location") == "/stitching")
+    r = c.post(f"/orders/{OID}/alteration", data={"garments": "x", "promised_date": "2030-01-01"},
+               follow_redirects=False)
+    check("he can't record an alteration (it carries money)",
+          r.status_code == 303 and r.headers.get("location") == "/")
     r = c.get("/cutting?q=priya")
     check("find works on the first name", r.status_code == 200 and "Priya" in r.text and "0 for" not in r.text)
     r = c.get("/cutting?q=Reddy")
@@ -146,9 +155,9 @@ with TestClient(app, base_url="https://testserver") as c:
     check("the order is waiting to be cut", link in c.get("/cutting").text)
     r = c.post(f"/orders/{OID}/cut", follow_redirects=False)
     check("cutter can mark something cut", r.status_code == 303)
-    cut_place = "stitching" if query("select assigned_to from orders where id = $1::uuid", OID) else "assign"
+    next_place = "/stitching" if query("select assigned_to from orders where id = $1::uuid", OID) else "/cutting?v=assign"
     check("once cut, it leaves To cut for the next place",
-          link not in c.get("/cutting").text and link in c.get(f"/cutting?v={cut_place}").text)
+          link not in c.get("/cutting").text and link in c.get(next_place).text)
 
     # a tailor is chosen only once it is cut
     UNCUT = str(query("select id from orders where status = 'not_done' and cut_at is null"
@@ -195,6 +204,68 @@ with TestClient(app, base_url="https://testserver") as c:
 
     r = c.post(f"/orders/{MINE}/status", data={"status": "collected"}, follow_redirects=False)
     check("worker cannot mark collected", r.headers.get("location") == "/mine")
+    print("\nthe tailors' queue: cut, nobody on it, one at a time")
+    # Sunitha's lehenga has no tailor: once cut it waits in the queue. One more
+    # cut order, and one not cut, to try taking a second and an uncut one.
+    LEH = str(query("select id from orders where garments = 'lehenga'"))
+    query("update orders set cut_at = now() where id = $1::uuid", LEH)
+    LEH_NO = query("select order_no from orders where id = $1::uuid", LEH)
+    SECOND = str(query("""insert into orders (order_no, customer_id, garments, promised_date, cut_at)
+                          select next_order_no(), id, 'queue kurta', current_date + 9, now()
+                          from customers where name = 'Sunitha Varma' returning id"""))
+    UNCUT_Q = str(query("""insert into orders (order_no, customer_id, garments, promised_date)
+                           select next_order_no(), id, 'uncut skirt', current_date + 9
+                           from customers where name = 'Sunitha Varma' returning id"""))
+    c.get("/logout"); login(c, "Razia", "4444")  # Razia is on THEIRS, not finished
+    r = c.get("/mine")
+    check("a tailor sees the queue", "Waiting for a tailor" in r.text and "lehenga" in r.text)
+    check("the queue shows no customer, phone or money",
+          "Sunitha" not in r.text and "Varma" not in r.text and "98480" not in r.text and "₹" not in r.text)
+    check("a busy tailor is offered nothing to take",
+          f'/orders/{LEH}/claim' not in r.text and "When it's finished you can take the next one" in r.text)
+    r = c.post(f"/orders/{LEH}/claim", follow_redirects=False)
+    check("and can't take one by sending the form anyway",
+          r.headers.get("location") == "/mine?problem=busy"
+          and query("select assigned_to from orders where id = $1::uuid", LEH) is None)
+    r = c.post(f"/orders/{MINE}/release", follow_redirects=False)
+    check("can't put someone else's order back in the queue",
+          str(query("select s.name from orders o join staff s on s.id = o.assigned_to where o.id = $1::uuid", MINE)) == "Padma")
+    c.get("/logout"); login(c, "Padma", "3333")  # Padma's only order is finished
+    r = c.get("/mine", params={"q": LEH_NO})
+    check("find in the queue by order number", f'/orders/{LEH}/claim' in r.text
+          and f'/orders/{SECOND}/claim' not in r.text)
+    r = c.get("/mine", params={"q": query("select order_no from orders where id = $1::uuid", UNCUT_Q)})
+    check("an order that isn't cut says so, and can't be taken",
+          "cut yet" in r.text and f'/orders/{UNCUT_Q}/claim' not in r.text)
+    r = c.post(f"/orders/{UNCUT_Q}/claim", follow_redirects=False)
+    check("taking an uncut order is refused", r.headers.get("location") == "/mine?problem=gone"
+          and query("select assigned_to from orders where id = $1::uuid", UNCUT_Q) is None)
+    r = c.post(f"/orders/{LEH}/claim", follow_redirects=False)
+    check("a free tailor takes the order", r.headers.get("location") == f"/mine?took={LEH_NO}"
+          and query("select s.name || '|' || o.with_whom from orders o join staff s on s.id = o.assigned_to"
+                    " where o.id = $1::uuid", LEH) == "Padma|Padma")
+    r = c.post(f"/orders/{SECOND}/claim", follow_redirects=False)
+    check("one at a time: a second is refused", r.headers.get("location") == "/mine?problem=busy"
+          and query("select assigned_to from orders where id = $1::uuid", SECOND) is None)
+    r = c.post(f"/orders/{THEIRS}/claim", follow_redirects=False)
+    check("an order someone else has can't be taken",
+          str(query("select s.name from orders o join staff s on s.id = o.assigned_to where o.id = $1::uuid", THEIRS)) == "Razia")
+    c.post(f"/orders/{LEH}/release")
+    check("taken by mistake: put back in the queue",
+          query("select assigned_to is null and with_whom is null from orders where id = $1::uuid", LEH))
+    c.get("/logout"); login(c, "Suresh", "2222")
+    r = c.post(f"/orders/{SECOND}/claim", follow_redirects=False)
+    check("only a tailor can take from the queue",
+          r.headers.get("location") == "/" and query("select assigned_to from orders where id = $1::uuid", SECOND) is None)
+    r = c.get("/stitching")
+    check("Stitching lists what is waiting, and every tailor", LEH_NO in r.text
+          and "Padma" in r.text and "Razia" in r.text and f"/cutting/orders/{LEH}" in r.text)
+    c.post(f"/orders/{SECOND}/assign", data={"assigned_to": str(query("select id from staff where name = 'Razia'"))})
+    check("he can still give more to a busy tailor (the rule is for taking)",
+          str(query("select s.name from orders o join staff s on s.id = o.assigned_to where o.id = $1::uuid", SECOND)) == "Razia")
+    query("delete from orders where id = any($1::uuid[])", [SECOND, UNCUT_Q])
+    query("update orders set cut_at = null where id = $1::uuid", LEH)  # later checks expect it uncut
+
     print("\nno taking work out of the shop: the cut pieces come back next morning")
     c.get("/logout"); login(c, "Suresh", "2222")
     r = c.post(f"/orders/{THEIRS}/offsite", data={"off": "1"}, follow_redirects=False)

@@ -97,7 +97,7 @@ def run(c, check, s):
     print("\nreversal for alteration")
     c.post(f"/orders/{oid}/status", data={"status": "not_done"})
     r = c.get(order_url)
-    check("went back to not done", 'class="state not_done"' in r.text)
+    check("went back to not done", 'class="otag s-not_done' in r.text)
     check("reversal recorded in history", r.text.count("→") >= 2)
 
     print("\npayment is independent of status")

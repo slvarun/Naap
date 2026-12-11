@@ -2,7 +2,8 @@
    Read on a phone, at a counter, in daylight, between customers.
 
    One memorable thing: the measuring tape across the top of the board
-   (the yellow tape every tailor wears), which is the due-date scale.
+   (the yellow tape every tailor wears), which is the due-date scale
+   (tape.css). The sidebar marks the current section with the same yellow.
    Everything else stays quiet: white paper, silk-purple for what you can
    press, and status colours that never change meaning — red is late,
    amber is soon, green is ready. Never make "late" purple. */
@@ -40,28 +41,7 @@ body{overflow-wrap:break-word;background:var(--paper);color:var(--ink);font:400 
 a{color:var(--silk)}
 :focus-visible{outline:3px solid var(--silk);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-html{scroll-behavior:smooth;scroll-padding-top:150px}
-
-/* ---------------------------------------------------------------- frame */
-.top{position:sticky;top:0;z-index:10;background:var(--silk);color:#fff}
-.bar{display:flex;align-items:center;gap:12px;max-width:640px;margin:0 auto;
-  padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
-.brand{flex:1;color:#fff;text-decoration:none;font-size:20px;font-weight:600;
-  font-stretch:115%;letter-spacing:.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar .act{color:#fff;text-decoration:none;font-weight:600;font-size:16px;
-  padding:9px 14px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;white-space:nowrap}
-.bar .act.solid{background:#fff;color:var(--silk);border-color:#fff}
-.tabs{display:flex;gap:4px;max-width:640px;margin:0 auto;padding:0 10px;overflow-x:auto;
-  scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs a{color:#e9e0f7;text-decoration:none;font-size:16px;padding:9px 10px 11px;white-space:nowrap;
-  border-bottom:3px solid transparent}
-.tabs a[aria-current=page]{color:#fff;font-weight:600;border-bottom-color:var(--tape)}
-/* Most phones are 360-412px wide: narrow the letters (Anek has a width axis)
-   rather than hide Sign out off the edge. */
-@media (max-width:440px){.tabs{gap:0;padding:0 6px}.tabs a{padding:9px 7px 11px;font-stretch:88%}}
-.whobar{background:var(--silk-soft);color:var(--silk-deep);font-size:15px;padding:7px 16px;
-  text-align:center}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
 
 main{max-width:640px;margin:0 auto;padding:18px 16px 0}
 

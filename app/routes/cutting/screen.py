@@ -1,15 +1,17 @@
-"""The cutting master's screen: his work in three places, in the order he
+"""The cutting master's screen: his work in two places, in the order he
 does it, so each shows only what he has to do there.
 
     To cut     not cut yet: the tape, then one heading per day, with the slip
-    To assign  cut, and no tailor yet
-    Stitching  cut and with a tailor, by tailor: for checking, nothing to do
+    To assign  cut, and no tailor yet: he picks one, or leaves it for the
+               tailors to take from their queue
+
+Who is stitching what is its own page, /stitching (routes/stitching.py).
 
 Read from cutting_order (005): no money, no phone, first name only. Days are
 counted from the shop's day (IST), not the database's (UTC).
 """
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from ... import db, storage
 from ...auth import OWNER_CUTTER, require
@@ -22,7 +24,6 @@ router = APIRouter()
 PLACES = [
     ("cut", "To cut"),
     ("assign", "To assign"),
-    ("stitching", "Stitching"),
 ]
 
 
@@ -47,8 +48,7 @@ async def _orders(today, every=False):
 def _sort_out(rows):
     cut = [r for r in rows if not r["cut_at"]]
     assign = [r for r in rows if r["cut_at"] and not r["assigned_to"]]
-    stitching = [r for r in rows if r["cut_at"] and r["assigned_to"]]
-    return {"cut": cut, "assign": assign, "stitching": stitching}
+    return {"cut": cut, "assign": assign}
 
 
 def _alerts(places):
@@ -57,7 +57,6 @@ def _alerts(places):
     return {
         "cut": (f"{late} late", f"{late} late") if late else None,
         "assign": (f"{late_assign} due", f"{late_assign} late or due soon") if late_assign else None,
-        "stitching": None,
     }
 
 
@@ -101,6 +100,8 @@ async def _slips(rows, today):
 @router.get("/cutting", response_class=HTMLResponse)
 async def cutting(request: Request, v: str = "cut", q: str = ""):
     who = require(request, *OWNER_CUTTER)
+    if v == "stitching":  # was a place here; a link kept from before still works
+        return RedirectResponse("/stitching", status_code=303)
     today = shop_today()
     view = v if v in dict(PLACES) else "cut"
     rows = await _orders(today)
@@ -117,11 +118,6 @@ async def cutting(request: Request, v: str = "cut", q: str = ""):
         shown = places[view]
     if view == "cut":
         ctx.update(tape=tape(shown, today), groups=day_groups(shown, today))
-    elif view == "stitching":
-        by: dict[str, list] = {}
-        for r in shown:
-            by.setdefault(r["tailor"] or r["with_whom"] or "Someone", []).append(r)
-        ctx.update(people=list(by.items()))
     if view == "cut":
         ctx["slips"] = await _slips(shown, today)
     if view == "assign":
