@@ -9,13 +9,13 @@ orders below, so every check is about known data.
 from datetime import timedelta
 from decimal import Decimal
 
-from tests.common import Checks, prepare, query
+from tests.common import Checks, prepare, query, sign_in
 
-STAFF = [  # name, role, PIN
-    ("Amma", "owner", "1111"),
-    ("Suresh", "cutting_master", "2222"),
-    ("Padma", "worker", "3333"),
-    ("Razia", "worker", "4444"),
+STAFF = [  # name, role. The owner signs in with the shop password, the rest with links.
+    ("Amma", "owner"),
+    ("Suresh", "cutting_master"),
+    ("Padma", "worker"),
+    ("Razia", "worker"),
 ]
 CUSTOMERS = [  # full name, phone, garments, assigned to, total
     ("Priya Reddy", "9876543210", "2 blouses", "Padma", "650"),
@@ -25,13 +25,12 @@ CUSTOMERS = [  # full name, phone, garments, assigned to, total
 
 
 async def shop(conn):
-    from app.auth import hash_pin  # after prepare() has set SESSION_SECRET
     from app.web import shop_today
     ids = {}
-    for name, role, pin in STAFF:
+    for name, role in STAFF:
         ids[name] = await conn.fetchval(
-            "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, $3) returning id",
-            name, role, hash_pin(pin),
+            "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, 'x') returning id",
+            name, role,
         )
     for i, (cname, phone, garments, who, total) in enumerate(CUSTOMERS):
         cid = await conn.fetchval(
@@ -62,8 +61,9 @@ THEIRS = str(query("""select o.id from orders o join staff s on s.id=o.assigned_
                       where lower(s.name)='razia' and o.status='not_done' limit 1"""))
 
 
-def login(c, name, pin):
-    return c.post("/login", data={"name": name, "pin": pin}, follow_redirects=False)
+def login(c, name, password=""):
+    """The owner by shop password (name ""); anyone else by a new link."""
+    return sign_in(c, name, password)
 
 
 OWNER_ONLY = ["/customers?q=a", "/customers/suggest?phone=9876", "/outstanding", "/new",
@@ -73,17 +73,17 @@ CUTTER_OK = ["/cutting"]
 
 with TestClient(app, base_url="https://testserver") as c:
     print("\nlanding page per role")
-    login(c, "Amma", "1111")
+    login(c, "", "ownerpass")
     r = c.get("/", follow_redirects=False)
     check("owner lands on the board", r.status_code == 200 and ONO in r.text)
     c.get("/logout")
 
-    login(c, "Suresh", "2222")
+    login(c, "Suresh")
     r = c.get("/", follow_redirects=False)
     check("cutting master redirected to /cutting", r.headers.get("location") == "/cutting")
     c.get("/logout")
 
-    login(c, "Padma", "3333")
+    login(c, "Padma")
     r = c.get("/", follow_redirects=False)
     check("worker redirected to /mine", r.headers.get("location") == "/mine")
 
@@ -98,6 +98,22 @@ with TestClient(app, base_url="https://testserver") as c:
     check("worker blocked from the cutting queue", r.headers.get("location") == "/")
     r = c.get("/stitching", follow_redirects=False)
     check("worker blocked from Stitching", r.headers.get("location") == "/")
+    print("\nsign-in links are the owner's alone")
+    razia = str(query("select id from staff where name = 'Razia'"))
+    links_before = query("select count(*) from staff_links")
+    for who in ("Padma", "Suresh"):
+        c.get("/logout"); login(c, who)
+        for path, data in ((f"/staff/{razia}/link", {}), (f"/staff/{razia}/link/off", {}),
+                           (f"/staff/{razia}/remove", {}), (f"/staff/{razia}", {"role": "owner"}),
+                           ("/staff", {"name": "Intruder", "role": "worker"})):
+            r = c.post(path, data=data, follow_redirects=False)
+            check(f"{who} cannot post {path.replace(razia, '{id}')}",
+                  r.status_code == 303 and r.headers.get("location") == "/", r.status_code)
+    check("and nothing was made, changed or removed",
+          query("select count(*) from staff_links") == links_before + 2  # their own two sign-ins
+          and query("select role::text from staff where name = 'Razia' and active") == "worker"
+          and query("select count(*) from staff where name = 'Intruder'") == 0)
+    c.get("/logout"); login(c, "Padma")
 
     print("\nwhat a worker actually sees")
     r = c.get("/mine")
@@ -109,7 +125,7 @@ with TestClient(app, base_url="https://testserver") as c:
     c.get("/logout")
 
     print("\ncutting master")
-    login(c, "Suresh", "2222")
+    login(c, "Suresh")
     r = c.get("/cutting")
     check("can see the cutting queue", r.status_code == 200)
     check("sees first names only", "Priya" in r.text and "Reddy" not in r.text)
@@ -184,13 +200,13 @@ with TestClient(app, base_url="https://testserver") as c:
         sid, ww = was.split("|", 1)
         query("update orders set assigned_to = $2::uuid, with_whom = nullif($3, '') where id = $1::uuid", OID, sid, ww)
     c.get("/logout")
-    login(c, "Padma", "3333")
+    login(c, "Padma")
     r = c.get("/cutting?v=assign", follow_redirects=False)
     check("a worker can't open the cutting places", r.status_code == 303 and r.headers.get("location") == "/")
     c.get("/logout")
 
     print("\nworker moving status — only their own, never collected")
-    c.get("/logout"); login(c, "Padma", "3333")
+    c.get("/logout"); login(c, "Padma")
 
     r = c.post(f"/orders/{MINE}/status", data={"status": "done"}, follow_redirects=False)
     check("worker can finish their own order", r.headers.get("location") == "/mine")
@@ -216,7 +232,7 @@ with TestClient(app, base_url="https://testserver") as c:
     UNCUT_Q = str(query("""insert into orders (order_no, customer_id, garments, promised_date)
                            select next_order_no(), id, 'uncut skirt', current_date + 9
                            from customers where name = 'Sunitha Varma' returning id"""))
-    c.get("/logout"); login(c, "Razia", "4444")  # Razia is on THEIRS, not finished
+    c.get("/logout"); login(c, "Razia")  # Razia is on THEIRS, not finished
     r = c.get("/mine")
     check("a tailor sees the queue", "Waiting for a tailor" in r.text and "lehenga" in r.text)
     check("the queue shows no customer, phone or money",
@@ -230,7 +246,7 @@ with TestClient(app, base_url="https://testserver") as c:
     r = c.post(f"/orders/{MINE}/release", follow_redirects=False)
     check("can't put someone else's order back in the queue",
           str(query("select s.name from orders o join staff s on s.id = o.assigned_to where o.id = $1::uuid", MINE)) == "Padma")
-    c.get("/logout"); login(c, "Padma", "3333")  # Padma's only order is finished
+    c.get("/logout"); login(c, "Padma")  # Padma's only order is finished
     r = c.get("/mine", params={"q": LEH_NO})
     check("find in the queue by order number", f'/orders/{LEH}/claim' in r.text
           and f'/orders/{SECOND}/claim' not in r.text)
@@ -253,7 +269,7 @@ with TestClient(app, base_url="https://testserver") as c:
     c.post(f"/orders/{LEH}/release")
     check("taken by mistake: put back in the queue",
           query("select assigned_to is null and with_whom is null from orders where id = $1::uuid", LEH))
-    c.get("/logout"); login(c, "Suresh", "2222")
+    c.get("/logout"); login(c, "Suresh")
     r = c.post(f"/orders/{SECOND}/claim", follow_redirects=False)
     check("only a tailor can take from the queue",
           r.headers.get("location") == "/" and query("select assigned_to from orders where id = $1::uuid", SECOND) is None)
@@ -267,7 +283,7 @@ with TestClient(app, base_url="https://testserver") as c:
     query("update orders set cut_at = null where id = $1::uuid", LEH)  # later checks expect it uncut
 
     print("\nno taking work out of the shop: the cut pieces come back next morning")
-    c.get("/logout"); login(c, "Suresh", "2222")
+    c.get("/logout"); login(c, "Suresh")
     r = c.post(f"/orders/{THEIRS}/offsite", data={"off": "1"}, follow_redirects=False)
     check("the old 'Taking it with me' address is gone", r.status_code in (404, 405), r.status_code)
     r = c.get("/cutting")
@@ -279,22 +295,22 @@ with TestClient(app, base_url="https://testserver") as c:
           "?v=away" not in r.text and "away from shop" not in r.text)
 
     print("\nbad credentials")
-    r = login(c, "Padma", "9999")
-    check("wrong PIN rejected", r.status_code == 401)
-    r = login(c, "Nobody", "3333")
-    check("unknown name rejected", r.status_code == 401)
-    r = c.post("/login", data={"name": "", "pin": "ownerpass"}, follow_redirects=False)
-    check("owner master password still works", r.status_code == 303)
+    r = c.post("/login", data={"password": "wrong"}, follow_redirects=False)
+    check("wrong shop password rejected", r.status_code == 401)
+    r = c.post("/join/not-a-real-link", follow_redirects=False)
+    check("a made-up link rejected", r.status_code == 404 and "s" not in r.cookies)
+    r = c.post("/login", data={"password": "ownerpass"}, follow_redirects=False)
+    check("the shop password still works", r.status_code == 303)
 
 print("\nediting is the owner's, and stays hers in History")
 EDITME = str(query("""select o.id from orders o join staff s on s.id = o.assigned_to
                       where lower(s.name) = 'razia' limit 1"""))
 with TestClient(app, base_url="https://testserver") as c:
-    login(c, "Razia", "4444")
+    login(c, "Razia")
     r = c.post(f"/orders/{EDITME}/edit", data={"garments": "hacked", "promised_date": "2030-01-01"},
                follow_redirects=False)
     check("worker cannot post an edit", r.status_code == 303 and r.headers.get("location") == "/")
-    c.get("/logout"); login(c, "Suresh", "2222")
+    c.get("/logout"); login(c, "Suresh")
     r = c.post(f"/orders/{EDITME}/edit", data={"garments": "hacked", "promised_date": "2030-01-01"},
                follow_redirects=False)
     check("cutter cannot post an edit", r.headers.get("location") == "/")
@@ -302,18 +318,18 @@ with TestClient(app, base_url="https://testserver") as c:
     no = query("select order_no from orders where id = $1::uuid", EDITME)
     r = c.post(f"/orders/{EDITME}/delete", data={"confirm_no": no}, follow_redirects=False)
     check("cutter cannot delete an order", r.headers.get("location") == "/")
-    c.get("/logout"); login(c, "Razia", "4444")
+    c.get("/logout"); login(c, "Razia")
     r = c.post(f"/orders/{EDITME}/delete", data={"confirm_no": no}, follow_redirects=False)
     check("worker cannot delete an order", r.headers.get("location") == "/")
     check("and it still exists", query("select count(*) from orders where id = $1::uuid", EDITME) == 1)
-    c.get("/logout"); login(c, "Suresh", "2222")
-    c.get("/logout"); login(c, "Amma", "1111")
+    c.get("/logout"); login(c, "Suresh")
+    c.get("/logout"); login(c, "", "ownerpass")
     g = query("select garments from orders where id = $1::uuid", EDITME)
     d = str(query("select promised_date + 1 from orders where id = $1::uuid", EDITME))
     c.post(f"/orders/{EDITME}/edit", data={"customer_action": "keep", "garments": g, "promised_date": d,
            "fabric": "customer", "with_whom": "Razia", "advance_paid": "100", "total_amount": "300",
            "payment": "unpaid"})
-    c.get("/logout"); login(c, "Razia", "4444")
+    c.get("/logout"); login(c, "Razia")
     c.post(f"/orders/{EDITME}/status", data={"status": "done"})
     check("worker's tap is stamped with the worker", query(
         "select count(*) from status_log where order_id = $1::uuid and source <> 'edit' and by_staff is not null",
@@ -330,7 +346,7 @@ SUN_PAGE = f"/cutting/orders/{SUN}"
 query("insert into received_items (order_id, kind) values ($1::uuid, 'blouse piece')", SUN)
 query("update orders set trial_date = current_date + 2 where id = $1::uuid", SUN)
 with TestClient(app, base_url="https://testserver") as c:
-    login(c, "Amma", "1111")
+    login(c, "", "ownerpass")
     # an owner edit whose History line names money
     c.post(f"/orders/{SUN}/edit", data={
         "customer_action": "keep", "garments": "lehenga", "promised_date": str(query(
@@ -343,7 +359,7 @@ with TestClient(app, base_url="https://testserver") as c:
         "select note from status_log where order_id = $1::uuid and source = 'edit'", SUN)))
     c.get("/logout")
 
-    login(c, "Suresh", "2222")
+    login(c, "Suresh")
     r = c.get("/cutting")
     check("the cutting list opens each order", SUN_PAGE in r.text)
     r = c.get(SUN_PAGE)
@@ -374,7 +390,7 @@ with TestClient(app, base_url="https://testserver") as c:
     check("History has his status taps", "done" in r.text and "History" in r.text)
     c.get("/logout")
 
-    login(c, "Padma", "3333")
+    login(c, "Padma")
     r = c.get(SUN_PAGE, follow_redirects=False)
     check("worker blocked from the order page", r.status_code == 303 and r.headers.get("location") == "/")
     before = query("select count(*) from order_notes")
@@ -384,7 +400,7 @@ with TestClient(app, base_url="https://testserver") as c:
     check("worker screen shows no notes", "Mirror work" not in r.text and "Cut on Tuesday" not in r.text)
     c.get("/logout")
 
-    login(c, "Amma", "1111")
+    login(c, "", "ownerpass")
     r = c.get(f"/orders/{SUN}")
     check("owner sees the cutter's note on her page", "Cut on Tuesday, border needs care" in r.text and "Suresh" in r.text)
     r = c.get(SUN_PAGE)
@@ -401,7 +417,7 @@ from app import config  # noqa: E402
 def cookie_flags(base, lan):
     config.LAN_TESTING = lan
     with TestClient(app, base_url=base) as cc:
-        r = cc.post("/login", data={"name": "", "pin": "ownerpass"}, follow_redirects=False)
+        r = cc.post("/login", data={"password": "ownerpass"}, follow_redirects=False)
     return r.headers.get("set-cookie", "").lower()
 
 

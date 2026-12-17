@@ -96,3 +96,26 @@ class Checks:
     def finish(self):
         print(f"\n{self.ok} passed, {self.fail} failed")
         raise SystemExit(1 if self.fail else 0)
+
+
+def new_link(name: str) -> str:
+    """A fresh sign-in link for this person, made as the People page makes
+    one (any older link of theirs is turned off). Returns the token."""
+    import secrets
+    from app.links import token_hash
+    token = secrets.token_urlsafe(24)
+    query("""update staff_links set revoked_at = now()
+              where staff_id = (select id from staff where lower(name) = lower($1) and active)
+                and revoked_at is null""", name)
+    query("""insert into staff_links (staff_id, token_hash, token)
+             select id, $2, $3 from staff where lower(name) = lower($1) and active""",
+          name, token_hash(token), token)
+    return token
+
+
+def sign_in(c, name: str, password: str = ""):
+    """The owner with the shop password (name ""), or a person by opening a
+    new link of theirs and tapping "Open on this phone"."""
+    if not name:
+        return c.post("/login", data={"password": password}, follow_redirects=False)
+    return c.post(f"/join/{new_link(name)}", follow_redirects=False)

@@ -7,9 +7,9 @@ Dates are relative to today, so the board always shows something overdue,
 something due soon, something ready, something collected-but-unpaid, and
 one order that has left the building.
 
-Logins (PINs are hashed with SESSION_SECRET from .env, so seed and app must
-share it):  Amma 1111 owner · Suresh 2222 cutting master ·
-            Padma 3333 worker · Razia 4444 worker · or APP_PASSWORD as owner
+Sign in: the owner with APP_PASSWORD. Suresh (cutting master), Padma and
+Razia (workers) each get a sign-in link, printed at the end: open one in a
+browser and tap "Open on this phone". Each works once.
 
 No measurement slips: those are photographs in the Supabase bucket, and a
 fake key would only produce broken images.
@@ -25,8 +25,7 @@ import asyncpg
 from scripts.localdb import DEV_DSN, db_name, load_env_file, refuse_unless_local
 from scripts.migrate import migrate
 
-STAFF = [("Amma", "owner", "1111"), ("Suresh", "cutting_master", "2222"),
-         ("Padma", "worker", "3333"), ("Razia", "worker", "4444")]
+STAFF = [("Amma", "owner"), ("Suresh", "cutting_master"), ("Padma", "worker"), ("Razia", "worker")]
 
 # name, phone, garments, fabric, days until promised, status, payment,
 # advance, total, assigned to, cut?, things handed over
@@ -54,7 +53,8 @@ ORDERS = [
 
 
 async def seed(dsn: str, reset: bool) -> None:
-    from app.auth import hash_pin  # after .env is loaded: PINs are salted with SESSION_SECRET
+    from app.links import token_hash
+    import secrets
 
     await migrate(dsn, quiet=True)
     conn = await asyncpg.connect(dsn)
@@ -70,10 +70,17 @@ async def seed(dsn: str, reset: bool) -> None:
             await conn.execute("alter sequence order_no_seq restart with 1")
 
             staff = {}
-            for name, role, pin in STAFF:
+            made = []
+            for name, role in STAFF:
                 staff[name] = await conn.fetchval(
-                    "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, $3) "
-                    "returning id", name, role, hash_pin(pin))
+                    "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, 'x') "
+                    "returning id", name, role)
+                if role != "owner":
+                    token = secrets.token_urlsafe(24)
+                    await conn.execute(
+                        "insert into staff_links (staff_id, token_hash, token) values ($1, $2, $3)",
+                        staff[name], token_hash(token), token)
+                    made.append((name, token))
 
             customers = {}
             for (cname, phone, garments, fabric, days, status, payment, adv, total,
@@ -113,6 +120,8 @@ async def seed(dsn: str, reset: bool) -> None:
 
     print(f"seeded {db_name(dsn)}: {len(STAFF)} staff, {len(customers)} customers, "
           f"{len(ORDERS)} orders")
+    for name, token in made:
+        print(f"  {name}: http://localhost:8000/join/{token}")
 
 
 def main() -> None:

@@ -1,8 +1,19 @@
 {
   "name": "Banarasi Threads Orders",
   "short_name": "Orders",
+  "description": "Orders, measurement slips and the day's work at Banarasi Threads.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4b2a7b"
+  "background_color": "#2d1240",
+  "theme_color": "#2d1240",
+  "lang": "en-IN",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/static/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
 }

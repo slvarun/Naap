@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Banarasi Threads: a gold needle and its thread on jamun silk, the zari border below.
+       Everything that matters sits inside the middle 80%, so a round or squircle mask keeps it. -->
+  <rect width="512" height="512" fill="#2d1240"/>
+  <circle cx="256" cy="230" r="190" fill="#3e1a57"/>
+  <!-- the thread: from the eye, a loop, trailing off -->
+  <path d="M348 164 C 420 180, 420 285, 330 300 C 250 318, 200 260, 250 220 C 290 190, 340 240, 300 290 C 270 330, 210 360, 150 352"
+        fill="none" stroke="#f1d58a" stroke-width="13" stroke-linecap="round"/>
+  <!-- the needle -->
+  <g transform="rotate(45 256 256)">
+    <path d="M244 92 Q256 74 268 92 L266 400 L256 448 L246 400 Z" fill="#c99a3a"/>
+    <path d="M249 96 Q256 84 263 96 L262 396 L256 430 L250 396 Z" fill="#f1d58a"/>
+    <rect x="251" y="104" width="10" height="44" rx="5" fill="#2d1240"/>
+  </g>
+  <!-- zari border -->
+  <rect y="430" width="512" height="6" fill="#c99a3a"/>
+  <rect y="466" width="512" height="6" fill="#c99a3a"/>
+  <g fill="#f1d58a">
+    <path d="M28 451 l12 -9 12 9 -12 9z"/><path d="M92 451 l12 -9 12 9 -12 9z"/>
+    <path d="M156 451 l12 -9 12 9 -12 9z"/><path d="M220 451 l12 -9 12 9 -12 9z"/>
+    <path d="M284 451 l12 -9 12 9 -12 9z"/><path d="M348 451 l12 -9 12 9 -12 9z"/>
+    <path d="M412 451 l12 -9 12 9 -12 9z"/><path d="M476 451 l12 -9 12 9 -12 9z"/>
+  </g>
+</svg>

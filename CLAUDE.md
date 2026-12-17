@@ -17,7 +17,7 @@ runs against the LIVE Supabase database: every click is real data.
 Tests run on GitHub Actions (`.github/workflows/tests.yml`) against a
 throwaway Postgres. They REFUSE any non-local host and refuse to empty any
 database not named `*_test`. Never point them at Supabase. Suites:
-`tests.smoke_test` (148), `tests.perm_test` (116), `tests.login_test` (57),
+`tests.smoke_test` (148), `tests.perm_test` (127), `tests.login_test` (67),
 `tests.guard_test` (11).
 
 Code layout: `app/routes/` has one module per area; a new route goes in the
@@ -27,7 +27,9 @@ parts' routers and says what each file holds: `routes/orders/` (one order:
 detail, actions, notes, edit, delete), `routes/board/` and `routes/cutting/`. Templates do the
 same (`board/` one file per place, `edit/` one per fieldset). CSS is
 `static/css/*.css`, linked from `base.html` in a fixed order (it was one
-file; the order is the cascade). Scripts share `window.Naap`: a helper file
+file; the order is the cascade). The look is a Banarasi saree: colours
+are tokens in `base.css` (jamun frame, zari gold, silk purple), and
+`zari.css` loads last with the woven border, surfaces and sign-in. Scripts share `window.Naap`: a helper file
 loads before its user (`photo-shrink.js` → `photo.js`, `draft-store.js` →
 `draft-banner.js`, `draft.js`). The smoke test runs the sections in
 `tests/smoke/` in order; each has `run(c, check, s)`.
@@ -135,17 +137,33 @@ edited, and are signed with a name, never counted per person.
 When adding a screen, scope the route with `require(request, *ROLES)` — there
 is no implicit access, and `perm_test.py` checks by URL, not by menu.
 
-Sign-in: "The owner" (no name) takes APP_PASSWORD; a name takes only that
-person's PIN. The cookie carries only a staff id and a keyed fingerprint of
-the PIN (or of APP_PASSWORD); `resolve_session` in middleware reads the staff
-row on every request, so role comes from the database and removing someone,
-or changing their PIN or the shop password, ends their sessions on the next
-tap. Never put a role in the cookie. 5 wrong tries per name lock it for 15
-minutes (in memory: one process); the owner setting a new PIN lifts it.
-Sign-ins take turns (`_one_at_a_time`) from the lock check to the count, so
-guesses sent all at once are still stopped at 5. The lock is per name, not
-per address, on purpose: per address would let a stranger with many
-addresses try every 4-digit PIN.
+Sign-in (008): no PINs. The owner signs in with APP_PASSWORD; the sign-in
+page lists no names. Everyone else signs in with a link (`links.py`,
+`routes/join.py`): adding someone on People makes it, and she sends it from
+her own WhatsApp (`wa.me`, never sent by the app). Opening the link only shows
+a page: WhatsApp fetches every link for its preview, so only the POST from
+"Open on this phone" uses it, once, on that phone. Unused, it lapses after
+7 days. One live link per person: a new one turns the old one off. The owner
+never signs in by link (`LINK_ROLES`); making someone owner turns their link
+off. The database keeps the token's sha256, and the token itself only until
+used (so an unused link can be sent again). An iPhone keeps a home-screen
+app's cookies apart from Safari's, so on an iPhone the link page says to add
+the icon first (its per-link manifest starts at the link) and use it from
+there. The cookie carries only a staff id, the link id and a keyed
+fingerprint (or, for the owner, a fingerprint of APP_PASSWORD);
+`resolve_session` reads staff and link on every request, so role comes from
+the database, and turning a link off, removing someone or changing the shop
+password ends the session on the next tap. Never put a role in the cookie.
+5 wrong shop passwords lock it for 15 minutes (in memory: one process);
+sign-ins take turns (`_one_at_a_time`), so guesses sent all at once are
+still stopped at 5. `staff.pin_hash` is legacy, unread.
+Installing (`routes/app_shell.py`, `static/install.js`, `static/sw.js`): a
+manifest with plain and maskable icons (`static/icons/`, drawn in
+`icon.svg`), and a service worker at `/sw.js` that only shows `/offline`
+when a page can't load. It caches no order, photo or form, so nobody sees
+an old order as current. Chrome offers to install only over https (not on
+the home Wi-Fi); the sidebar's "Add to home screen" and `/welcome` appear
+from that offer. `/welcome` never moves on by itself.
 
 ## Things that have already bitten
 

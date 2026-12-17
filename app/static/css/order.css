@@ -137,8 +137,6 @@ ol.log time{color:var(--dim);min-width:8.5em;font-variant-numeric:tabular-nums}
 .person:first-of-type{padding-top:0}
 .person .line1 h2{flex:1;margin:0}
 
-/* ------------------------------------------------------- sign in */
-.signin{padding-top:8vh}
-.signin .shop{font-size:36px;line-height:1.1;font-weight:650;font-stretch:118%;color:var(--silk);
-  margin:0 0 28px}
+/* the sign-in is in zari.css */
+
 

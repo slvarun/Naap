@@ -58,7 +58,7 @@
 {% set on = rows|selectattr('status', 'equalto', 'not_done')|list %}
 {% set finished = rows|selectattr('status', 'equalto', 'done')|list %}
 
-<section class="mywork">
+<section class="mywork now">
   <h1>Working on</h1>
   {% if on %}
   <ul class="list">{% for r in on %}{{ mine(r) }}{% endfor %}</ul>

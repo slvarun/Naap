@@ -3,16 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#4b2a7b">
+<meta name="theme-color" content="#2d1240">
 <title>{% block title %}{{ shop_name }}{% endblock %}</title>
 <link rel="preload" href="/static/fonts/anek-telugu-latin.woff2" as="font" type="font/woff2" crossorigin>
 {#- In this order: each file may build on the ones before it, as when they
     were one stylesheet. base: fonts, colours, type. side: the sidebar.
-    tape: the due-date tape. -#}
-{% for css in ['base', 'side', 'tape', 'lists', 'forms', 'order', 'photos', 'intake', 'viewer', 'edit', 'board'] %}
+    tape: the due-date tape. zari: the look, last so it is the final word
+    on surfaces, the frame's zari border and the sign-in. -#}
+{% for css in ['base', 'side', 'tape', 'lists', 'forms', 'order', 'photos', 'intake', 'viewer', 'edit', 'board', 'zari'] %}
 <link rel="stylesheet" href="/static/css/{{ css }}.css">
 {% endfor %}
-<link rel="manifest" href="/static/manifest.json">
+{% block manifest %}<link rel="manifest" href="/static/manifest.json">{% endblock %}
+<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Orders">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -38,7 +44,6 @@
   <div class="bar">
     <a class="menu" href="#side" aria-controls="side" aria-expanded="false" aria-label="Menu">{{ icon('menu') }}</a>
     <a class="brand" href="/">{% block brand %}{{ shop_name }}{% endblock %}</a>
-    {% if me and me.role == 'owner' %}<a class="act solid" href="/new">New order</a>{% endif %}
   </div>
 </header>
 {% if me %}
@@ -55,6 +60,8 @@
   </ul>
   <div class="side-foot">
     <p class="whom">{{ me.name }}<small>{{ me.role.replace('_', ' ') }}</small></p>
+    {#- shown by install.js only when this browser offers to install the app -#}
+    <a href="/welcome" data-install-app hidden>{{ icon('install') }}<span>Add to home screen</span></a>
     <a href="/logout">{{ icon('signout') }}<span>Sign out</span></a>
   </div>
 </nav>
@@ -67,6 +74,7 @@
 <script src="/static/photo.js" defer></script>
 <script src="/static/forms.js" defer></script>
 <script src="/static/nav.js" defer></script>
+<script src="/static/install.js" defer></script>
 {% if me and me.role == 'owner' %}
 <script src="/static/draft-store.js" defer></script>
 <script src="/static/draft-banner.js" defer></script>

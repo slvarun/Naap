@@ -10,9 +10,9 @@ def run(c, check, s):
     print("\nauth")
     r = c.get("/", follow_redirects=False)
     check("board redirects when not logged in", r.status_code == 303)
-    r = c.post("/login", data={"name": "", "pin": "wrong"})
-    check("wrong PIN rejected", r.status_code == 401)
-    r = c.post("/login", data={"name": "", "pin": "test123"}, follow_redirects=False)
+    r = c.post("/login", data={"password": "wrong"})
+    check("wrong shop password rejected", r.status_code == 401)
+    r = c.post("/login", data={"password": "test123"}, follow_redirects=False)
     check("owner password sets session", r.status_code == 303)
 
     print("\nintake")

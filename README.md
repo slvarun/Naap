@@ -34,8 +34,8 @@ copy .env.example .env                                   # then fill in the live
 ```
 
 Open <http://localhost:8000> (use `localhost`: the session cookie is `Secure`,
-and browsers only relax that for localhost). Log in with your real staff
-names and PINs, or leave the name blank and use `APP_PASSWORD`.
+and browsers only relax that for localhost). The owner signs in with
+`APP_PASSWORD`; everyone else with the link made for them on People.
 
 `--env-file .env` loads the values for the app only, so they never sit in your
 shell where a test run could pick them up.
@@ -63,11 +63,10 @@ The phone is using the live database, just like the laptop.
 ```
 
 Nine customers and orders (overdue, due soon, ready, collected but unpaid,
-settled) and three staff logins: `DEMO-Suresh` 2222 (cutting
-master), `DEMO-Padma` 3333 and `DEMO-Razia` 4444 (workers). Every name starts
-with `DEMO-`, and that prefix is all `remove` matches on. **Run `remove`
-before she starts using it for real**: until then, anyone who knows those
-PINs can log in to the live site. If no orders are left afterwards, numbering
+settled) and three staff: `DEMO-Suresh` (cutting master), `DEMO-Padma` and
+`DEMO-Razia` (workers), each with a sign-in link that `add` prints. Every name
+starts with `DEMO-`, and that prefix is all `remove` matches on. **Run
+`remove` before she starts using it for real**: it turns their links off. If no orders are left afterwards, numbering
 restarts at B-1.
 
 `scripts/migrate.py` and `scripts/seed.py` only work against a Postgres on
@@ -77,7 +76,7 @@ in the Supabase SQL editor.
 ### Layout
 
 ```text
-app/main.py        builds the app, mounts routers     app/auth.py     PINs, sessions, require()
+app/main.py        builds the app, mounts routers     app/auth.py     sessions, require()
 app/config.py      environment                        app/db.py       Postgres pool
 app/helpers.py     phone, money, dates                app/storage.py  private photo bucket
 app/web.py         templates, static, the IST clock   app/routes/     one module (or package) per area
@@ -124,7 +123,7 @@ tests/             smoke (+ smoke/), perm, login, guard  .github/  runs the test
 3. **Render**: New Web Service → connect this repo.
    Paste the same values: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
    `SUPABASE_BUCKET`, `APP_PASSWORD`, `SESSION_SECRET`. Health check path `/healthz`.
-   `SESSION_SECRET` must stay the value Render already has: it salts every PIN.
+   `SESSION_SECRET` must stay the value Render already has: changing it signs everyone out.
 
 4. **Domain** — CNAME `app` → the Render URL. Render issues the certificate.
 
@@ -148,8 +147,8 @@ something. Nothing runs on your machine, and nothing touches Supabase.
 | --- | --- |
 | `tests.guard_test` | 11: the suites refuse any non-local database |
 | `tests.smoke_test` | 148 functional: auth, intake, phone normalisation, the due-soon boundary, reversal for alterations, payment independent of status, two people on one phone number, customer suggestions, every photo reaching the board, editing and deleting an order, one order per Save however often it is tapped, each order showing only its own photos, notes and photos added to an order (or filed as a measurement slip), several photos per field, a form from before that change still saving its photos, the board's three places and its find box (by order number too), the slip photo needed only when measured from the customer, a garment brought back for alteration making one new linked order and leaving the old one untouched |
-| `tests.perm_test` | 116 permission, by URL, per role, the sign-in cookie, who may edit or delete, the cutting master's order page showing everything but money, and his three places and find box never showing a surname, phone or money, a tailor chosen only once an order is cut, Stitching for the owner and cutting master only, and the tailors' queue: no customer or money, only cut orders nobody has, one at a time, only by a tailor |
-| `tests.login_test` | 57 sign-in: the shop password only for "The owner", a PIN only for its own person, forged cookies refused, a session ending when the person is removed or their PIN, role or the shop password changes, the 5-try lockout (even for guesses sent all at once) and a new PIN lifting it, 4-6 digit PINs |
+| `tests.perm_test` | 127 permission, by URL, per role, the sign-in cookie, who may edit or delete, the cutting master's order page showing everything but money, and his three places and find box never showing a surname, phone or money, a tailor chosen only once an order is cut, Stitching for the owner and cutting master only, the tailors' queue: no customer or money, only cut orders nobody has, one at a time, only by a tailor, and sign-in links made, turned off or removed by the owner only |
+| `tests.login_test` | 67 sign-in: the shop password for the owner and no names on the page; a link made on adding someone and offered in WhatsApp; opening it using nothing up (WhatsApp's preview), Open using it once, on one phone; a used, replaced, turned-off, week-old or owner's link refused; forged cookies refused; a session ending when the link is turned off or replaced, the person removed or made owner, or the shop password changed; the 5-try lockout, even for guesses sent all at once |
 
 Two guards keep them off anything that matters. They refuse any
 `DATABASE_URL` whose host is not the machine they run on, and they refuse to

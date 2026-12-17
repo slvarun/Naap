@@ -2,14 +2,19 @@
 .summary b{color:var(--late);font-weight:650}
 
 /* ------------------------------------------------------------- the list */
-.list{--nocol:58px;list-style:none;margin:0 -16px;padding:0;border-top:1px solid var(--line)}
-.row{position:relative;border-bottom:1px solid var(--line);background:var(--paper)}
+/* a list is one white surface on the mulmul page, its rows ruled inside */
+.list{--nocol:58px;list-style:none;margin:0;padding:0;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{position:relative;border-bottom:1px solid var(--line);background:var(--surface)}
+.row:last-child{border-bottom:0}
 .row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:transparent}
-.row.late{background:#fffafa}.row.late::before{background:var(--late)}
+.row.late{background:#fffafa}
+.row.late > a:hover{background:#fff4f3}.row.late::before{background:var(--late)}
 .row.soon::before{background:var(--soon)}
 .row.ready::before{background:var(--ok)}
 .row.faded{opacity:.6}
-.row > a,.row > .in{display:block;padding:13px 16px 13px 20px;color:inherit;text-decoration:none}
+.row > a,.row > .in{display:block;padding:13px 14px 13px 18px;color:inherit;text-decoration:none}
+@media (hover:hover){.row > a:hover{background:#fbf9fd}}
 .row > a:active{background:var(--silk-soft)}
 .line1{display:flex;align-items:baseline;gap:10px}
 .line1 .no{font-size:20px;min-width:var(--nocol,58px)}

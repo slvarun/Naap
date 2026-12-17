@@ -1,7 +1,8 @@
 """Who is asking, and whether they may.
 
-Name + PIN, not email + password. Nobody on a shop floor manages a password.
-APP_PASSWORD remains an owner master key (see config.py).
+Two ways in. The owner signs in with the shop password (APP_PASSWORD).
+Everyone else signs in with a link the owner sends them on WhatsApp: it works
+once, on one phone (links.py, routes/join.py). There are no PINs.
 
 The permission boundary itself lives in the Postgres views; require() is the
 gate in front of each route. Every route names its roles — there is no
@@ -18,21 +19,16 @@ from . import config
 OWNER = ("owner",)
 OWNER_CUTTER = ("owner", "cutting_master")
 ANY_ROLE = ("owner", "cutting_master", "worker")
+# Who may sign in with a link. The owner never does: her screens hold money
+# and every customer's phone number, so her way in is the shop password.
+LINK_ROLES = ("cutting_master", "worker")
 
 COOKIE = "s"
-COOKIE_MAX_AGE = 60 * 60 * 24 * 90
+COOKIE_MAX_AGE = 60 * 60 * 24 * 90      # the shop password: 90 days
+LINK_COOKIE_MAX_AGE = 60 * 60 * 24 * 400  # a link: as long as a browser keeps a cookie
 
 signer = URLSafeSerializer(config.SESSION_SECRET, "session")
-_PIN_SALT = config.SESSION_SECRET.encode()
-
-
-def hash_pin(pin: str) -> str:
-    return hashlib.pbkdf2_hmac("sha256", pin.encode(), _PIN_SALT, 120_000).hex()
-
-
-def pin_ok(pin: str) -> bool:
-    """What a PIN may be: 4 to 6 digits. Checked wherever one is set."""
-    return pin.isdigit() and 4 <= len(pin) <= 6
+_KEY = config.SESSION_SECRET.encode()
 
 
 def same(a: str, b: str) -> bool:
@@ -41,22 +37,28 @@ def same(a: str, b: str) -> bool:
 
 
 def fingerprint(secret: str) -> str:
-    """A short stamp of a PIN hash or of APP_PASSWORD, kept in the cookie.
-    When the PIN or password changes, the stamp no longer matches and every
-    session made with the old one ends. Keyed, so it reveals nothing."""
-    return hmac.new(_PIN_SALT, secret.encode(), hashlib.sha256).hexdigest()[:16]
+    """A short stamp of APP_PASSWORD or of a link, kept in the cookie. When
+    the password changes the stamp no longer matches, and every session made
+    with the old one ends. Keyed, so it reveals nothing."""
+    return hmac.new(_KEY, secret.encode(), hashlib.sha256).hexdigest()[:16]
 
 
-def session_cookie(staff_id: str | None, secret: str, master: bool = False) -> str:
-    """Only who signed in and the stamp of how: never the role. The role is
-    read from the database on every request (resolve_session), so a removal
-    or a role change takes effect on the person's next tap, not in 90 days."""
-    return signer.dumps({"id": staff_id, "v": fingerprint(secret), "m": master})
+def password_cookie(staff_id: str | None) -> str:
+    """The owner, signed in with the shop password."""
+    return signer.dumps({"id": staff_id, "v": fingerprint(config.APP_PASSWORD), "m": True})
+
+
+def link_cookie(staff_id: str, link_id: str, token_hash: str) -> str:
+    """Someone signed in with their link. Only who and which link: never the
+    role. Both are read from the database on every request (resolve_session),
+    so turning the link off or removing the person ends this at once."""
+    return signer.dumps({"id": staff_id, "l": link_id, "v": fingerprint(token_hash)})
 
 
 async def resolve_session(request: Request) -> dict | None:
-    """Who this request is, checked against the database. None if signed out,
-    tampered with, removed, or signed in with a PIN or password since changed."""
+    """Who this request is, checked against the database. None if signed
+    out, tampered with, removed, or signed in with a link since turned off
+    or a shop password since changed."""
     from . import db  # here, not at import: tests import auth before the pool exists
     raw = request.cookies.get(COOKIE)
     if not raw:
@@ -65,20 +67,28 @@ async def resolve_session(request: Request) -> dict | None:
         v = signer.loads(raw)
     except BadSignature:
         return None
-    if not isinstance(v, dict) or "v" not in v:
-        return None  # malformed, or a cookie from before this check existed
-    row = None
-    if v.get("id"):
-        row = await db.fetchrow(
-            "select id, name, role, pin_hash from staff where id = $1::uuid and active", v["id"])
-    if v.get("m"):
-        # the owner's master password: valid while APP_PASSWORD is unchanged
+    if not isinstance(v, dict) or not isinstance(v.get("v"), str):
+        return None  # malformed, or a cookie from before these checks existed
+    if v.get("m") is True:
+        # the shop password: valid while APP_PASSWORD is unchanged
         if not same(v["v"], fingerprint(config.APP_PASSWORD)):
             return None
-        if row and row["role"] == "owner":
+        row = None
+        if v.get("id"):
+            row = await db.fetchrow(
+                "select id, name from staff where id = $1::uuid and active and role = 'owner'", v["id"])
+        if row:
             return {"id": str(row["id"]), "name": row["name"], "role": "owner"}
         return {"id": None, "name": "Owner", "role": "owner"}
-    if not row or not same(v["v"], fingerprint(row["pin_hash"])):
+    if not (isinstance(v.get("l"), str) and isinstance(v.get("id"), str)):
+        return None  # a PIN session from before links: ended
+    row = await db.fetchrow(
+        """select s.id, s.name, s.role, k.token_hash
+             from staff_links k join staff s on s.id = k.staff_id
+            where k.id = $1::uuid and s.id = $2::uuid and s.active
+              and k.used_at is not null and k.revoked_at is null""",
+        v["l"], v["id"])
+    if not row or row["role"] not in LINK_ROLES or not same(v["v"], fingerprint(row["token_hash"])):
         return None
     return {"id": str(row["id"]), "name": row["name"], "role": row["role"]}
 

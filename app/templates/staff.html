@@ -1,35 +1,70 @@
 {% extends "base.html" %}{% block title %}People{% endblock %}{% block body %}
+{#- Who works here, and each person's sign-in link (routes/staff.py). A link
+    works once, on one phone; a new one turns the old one off. -#}
 <section style="margin-bottom:20px">
   <h1>People</h1>
-  {% if problem == 'pin' %}<p class="err">A PIN is 4 to 6 digits, numbers only. Nothing was changed.</p>{% endif %}
-  <p class="note">Workers see only their own work: no customer names, no phone numbers, no money. The cutting master also sees measurement slips and first names.</p>
+  {% if problem == 'taken' %}<p class="err">Someone with that name is already here. Add a surname or initial to tell them apart.</p>{% endif %}
+  <p class="note">Each person signs in with a link you send them on WhatsApp. It works once, on one phone. Workers see only their own work: no customer names, no phone numbers, no money. The cutting master also sees measurement slips and first names.</p>
 </section>
 
-<section>
+<section class="people">
 {% for r in rows %}
-<div class="person">
+{% set first = r.name.split()[0] %}
+<div class="person{% if sent == r.id|string %} just-sent{% endif %}" id="p-{{ r.id }}">
   <div class="line1">
     <h2>{{ r.name }}</h2>
     <span class="state">{{ r.role.replace('_',' ') }}</span>
   </div>
-  {% if r.no_pin %}<p class="alert" style="margin:8px 0">No PIN yet, so they can't sign in.</p>{% endif %}
-  <p class="note" style="margin:2px 0 10px">{{ r.live }} unfinished order{{ '' if r.live == 1 else 's' }} assigned</p>
-  <form method="post" action="/staff" id="save-{{ r.id }}">
-    <input type="hidden" name="staff_id" value="{{ r.id }}">
-    <div class="two">
-      <select name="role" aria-label="Role for {{ r.name }}">
-        {% for v, l in [('worker','Worker'),('cutting_master','Cutting master'),('owner','Owner')] %}
-        <option value="{{ v }}" {% if r.role == v %}selected{% endif %}>{{ l }}</option>
-        {% endfor %}
-      </select>
-      <input name="pin" inputmode="numeric" placeholder="New PIN, 4-6 digits" aria-label="New PIN for {{ r.name }}">
+  {% if r.role != 'owner' %}<p class="note" style="margin:2px 0 0">{{ r.live }} unfinished order{{ '' if r.live == 1 else 's' }} assigned</p>{% endif %}
+
+  {% if not r.link_role %}
+    <p class="link-state">Signs in with the shop password.</p>
+  {% elif r.used_at %}
+    <p class="link-state in">Signed in on {{ r.device or 'a phone' }} since {{ r.used_at|clock }}</p>
+  {% elif r.wa %}
+    <p class="link-state wait">Link ready, not opened yet. It stops working a week after it was made ({{ r.link_made|clock }}).</p>
+    <div class="link-send">
+      <a class="btn wa{% if sent != r.id|string %} quiet{% endif %}" href="{{ r.wa }}" target="_blank" rel="noopener">Send {{ first }}'s link on WhatsApp</a>
+      <button type="button" class="quiet copy" data-copy="{{ r.link }}" aria-label="Copy {{ first }}'s link">Copy link</button>
+      {#- the phone's own share menu, for any app; phones offer it over https only -#}
+      <button type="button" class="quiet copy" data-share="{{ r.message }}" hidden>Share</button>
     </div>
-  </form>
-  <form method="post" action="/staff/{{ r.id }}/remove" id="remove-{{ r.id }}"></form>
-  <div style="display:flex;gap:8px;margin-top:10px">
-    <button class="small" form="save-{{ r.id }}">Save {{ r.name.split()[0] }}</button>
-    <button class="small quiet" form="remove-{{ r.id }}">Remove</button>
+    {% if not r.phone %}<p class="note">No phone number saved: WhatsApp will ask who to send it to.</p>{% endif %}
+  {% elif r.link_expired %}
+    <p class="link-state off">The link wasn't opened within a week, so it has stopped working. Send a new one.</p>
+  {% else %}
+    <p class="link-state off">No link: {{ first }} can't get in.</p>
+  {% endif %}
+
+  <div class="person-acts">
+    {% if r.link_role %}
+    <form method="post" action="/staff/{{ r.id }}/link"><button class="small{% if r.used_at or r.wa %} quiet{% endif %}">{{ 'Send a new link' if (r.used_at or r.wa) else 'Make a link' }}</button></form>
+    {% if r.used_at or r.wa %}
+    <form method="post" action="/staff/{{ r.id }}/link/off"><button class="small quiet danger">Turn off link</button></form>
+    {% endif %}
+    {% endif %}
+    {% if r.id|string != (who.id or '') %}
+    <form method="post" action="/staff/{{ r.id }}/remove"><button class="small quiet">Remove</button></form>
+    {% endif %}
   </div>
+
+  <details class="person-edit">
+    <summary>Change role or phone</summary>
+    <form method="post" action="/staff/{{ r.id }}">
+      <div class="two">
+        <label>Role
+          <select name="role">
+            {% for v, l in [('worker','Worker'),('cutting_master','Cutting master'),('owner','Owner')] %}
+            <option value="{{ v }}" {% if r.role == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>WhatsApp number<input name="phone" value="{{ r.phone or '' }}" inputmode="tel" autocomplete="off"></label>
+      </div>
+      <p class="note">Made owner, {{ first }} signs in with the shop password and their link stops working.</p>
+      <button class="small">Save {{ first }}</button>
+    </form>
+  </details>
 </div>
 {% endfor %}
 </section>
@@ -44,8 +79,58 @@
         <option value="cutting_master">Cutting master</option>
       </select>
     </label>
-    <label>PIN<input name="pin" inputmode="numeric" placeholder="4-6 digits"></label>
+    <label>WhatsApp number<input name="phone" inputmode="tel" autocomplete="off" placeholder="98480 12345"></label>
   </div>
-  <button>Add person</button>
+  <p class="note">Their link is made at once, ready to send from your WhatsApp.</p>
+  <button>Add and make their link</button>
 </form>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Copy a sign-in link as a real link (clickable where it is pasted into
+  // mail, notes or documents) and as its plain address (chat apps make that
+  // clickable themselves). The clipboard API needs https or localhost; on
+  // the home Wi-Fi (http://192.168...) copying a selected link still works,
+  // and carries both.
+  function feedback(b, ok, word) {
+    var label = b.getAttribute("data-label") || b.textContent;
+    b.setAttribute("data-label", label);
+    b.textContent = ok ? word : "Couldn't copy";
+    b.classList.toggle("copied", ok);
+    setTimeout(function () { b.textContent = label; b.classList.remove("copied"); }, 2000);
+  }
+  function copySelected(url) {
+    var box = document.createElement("div"), a = document.createElement("a");
+    a.href = url; a.textContent = url; box.appendChild(a);
+    box.style.position = "fixed"; box.style.left = "-9999px";
+    // plain link look, so it pastes like any link, not in this page's colours
+    a.style.cssText = "color:#1a0dab;background:transparent;font:14px Arial,sans-serif;text-decoration:underline";
+    document.body.appendChild(box);
+    var range = document.createRange(); range.selectNodeContents(box);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    sel.removeAllRanges(); document.body.removeChild(box); return ok;
+  }
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var url = b.getAttribute("data-copy");
+      if (window.isSecureContext && navigator.clipboard && window.ClipboardItem) {
+        var html = '<a href="' + url + '">' + url + "</a>";
+        navigator.clipboard.write([new ClipboardItem({
+          "text/html": new Blob([html], {type: "text/html"}),
+          "text/plain": new Blob([url], {type: "text/plain"})
+        })]).then(function () { feedback(b, true, "Copied"); },
+                  function () { feedback(b, copySelected(url), "Copied"); });
+      } else { feedback(b, copySelected(url), "Copied"); }
+    });
+  });
+  if (navigator.share) {
+    document.querySelectorAll("[data-share]").forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener("click", function () {
+        navigator.share({text: b.getAttribute("data-share")}).catch(function () {});
+      });
+    });
+  }
+</script>
 {% endblock %}

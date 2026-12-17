@@ -1,31 +1,18 @@
 {% extends "base.html" %}{% block title %}Sign in{% endblock %}{% block header %}{% endblock %}{% block body %}
-<form method="post" action="/login" class="signin">
+{#- The owner's way in: the shop password. Staff sign in with the link the
+    owner sends them (join.html), so no names are listed here. -#}
+<div class="gate">
+<div class="gate-head">
   <h1 class="shop">{{ shop_name }}</h1>
-  {% if problem == 'locked' %}<p class="err">Too many wrong tries for {{ chosen or 'the owner' }}. Wait 15 minutes and try again{% if chosen %}, or ask the owner to set a new PIN on the People screen{% endif %}.</p>
-  {% elif problem == 'bad' and chosen %}<p class="err">That isn't {{ chosen }}'s PIN. Check the name, then try the PIN again.</p>
-  {% elif problem == 'bad' %}<p class="err">That isn't the owner's password. Signing in with your own PIN? Choose your name first.</p>{% endif %}
-  <label>Who are you?
-    <select name="name" data-who>
-      <option value="">The owner (shop password)</option>
-      {% for n in names %}<option value="{{ n.name }}"{% if chosen and chosen|lower == n.name|lower %} selected{% endif %}>{{ n.name }}, {{ n.role.replace('_',' ') }}</option>{% endfor %}
-    </select>
-  </label>
-  <label><span data-pin-label>{{ 'PIN' if chosen else "Shop password" }}</span>
-    <input type="password" name="pin" inputmode="{{ 'numeric' if chosen else 'text' }}" autocomplete="current-password" autofocus required></label>
+  <p class="gate-line">Orders, measurement slips and the day's work</p>
+</div>
+<form method="post" action="/login" class="signin">
+  {% if problem == 'locked' %}<p class="err">Too many wrong tries. Wait 15 minutes and try again.</p>
+  {% elif problem == 'bad' %}<p class="err">That isn't the shop password. Check it and try again.</p>{% endif %}
+  <label>Shop password
+    <input type="password" name="password" autocomplete="current-password" autofocus required></label>
   <button type="submit">Sign in</button>
-  <p class="note" style="margin-top:14px">Everyone signs in with their own name and PIN. The shop password is only for "The owner", for the first sign-in and when a PIN is forgotten.</p>
 </form>
-<script>
-  // A PIN gets the number pad; the shop password may have letters.
-  (function () {
-    var who = document.querySelector("[data-who]"), pin = document.querySelector("input[name=pin]");
-    var label = document.querySelector("[data-pin-label]");
-    who.addEventListener("change", function () {
-      var staff = !!who.value;
-      pin.inputMode = staff ? "numeric" : "text";
-      label.textContent = staff ? "PIN" : "Shop password";
-      pin.value = ""; pin.focus();
-    });
-  })();
-</script>
+<p class="gate-note">Work here? Open the link the shop sent you on WhatsApp. If it doesn't work, ask for a new one.</p>
+</div>
 {% endblock %}

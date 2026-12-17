@@ -3,13 +3,14 @@
    menu button in the top bar and slides in over the page (nav.js; without
    the script, #side:target). From 960px it stays at the left and the top
    bar goes. "New order" keeps its white pill wherever it sits. The current
-   section is marked with the tape's yellow, the one loud colour. */
+   section is marked in zari gold, and the zari border runs down the
+   sidebar's edge and under the phone bar (zari.css). */
 
 .ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
   stroke-linecap:round;stroke-linejoin:round}
 
 /* --------------------------------------------------------- the phone bar */
-.top{position:sticky;top:0;z-index:20;background:var(--silk);color:#fff}
+.top{position:sticky;top:0;z-index:20;background:var(--jamun);color:#fff}
 .bar{display:flex;align-items:center;gap:6px;max-width:1080px;margin:0 auto;
   padding:8px 14px 8px 6px;padding-top:max(8px,env(safe-area-inset-top))}
 .menu{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:12px;color:#fff}
@@ -18,13 +19,13 @@
   font-stretch:115%;letter-spacing:.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .act{color:#fff;text-decoration:none;font-weight:600;font-size:16px;
   padding:9px 14px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;white-space:nowrap}
-.act.solid{background:#fff;color:var(--silk);border-color:#fff}
+.act.solid{background:#fff;color:var(--jamun);border-color:#fff}
 
 /* --------------------------------------------------------------- sidebar */
 .side{position:fixed;z-index:40;top:0;bottom:0;left:0;width:min(290px,84vw);
   display:flex;flex-direction:column;
   padding:max(12px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
-  background:var(--silk-deep);color:#e9e0f7;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--jamun);color:#e9e0f7;overflow-y:auto;overscroll-behavior:contain;
   transform:translateX(-102%);visibility:hidden;
   transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s linear .22s}
 .side:target,.nav-open .side{transform:none;visibility:visible;
@@ -47,9 +48,9 @@
 .side li a:active,.side-foot a:active{background:rgba(255,255,255,.12)}
 .side li a[aria-current=page]{background:rgba(255,255,255,.13);color:#fff;font-weight:650}
 .side li a[aria-current=page]::before{content:"";position:absolute;left:-12px;top:11px;bottom:11px;
-  width:5px;border-radius:0 4px 4px 0;background:var(--tape)}
-.side li a[aria-current=page] .ico{color:var(--tape)}
-.side :focus-visible{outline-color:var(--tape)}
+  width:5px;border-radius:0 4px 4px 0;background:var(--zari)}
+.side li a[aria-current=page] .ico{color:var(--zari-hi)}
+.side :focus-visible{outline-color:var(--zari-hi)}
 
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)}
 .whom{margin:0 14px 6px;color:#fff;font-weight:600;font-size:16px;line-height:1.25}

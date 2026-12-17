@@ -2,6 +2,7 @@
 
 At 120 live orders there is nothing to optimise and nothing to abstract.
 """
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -20,8 +21,13 @@ async def connect() -> None:
 
 
 async def disconnect() -> None:
+    """Close the pool, but never wait long: a polite close can hang behind
+    Supabase's pooler, and then a restart or a --reload never finishes."""
     if _pool is not None:
-        await _pool.close()
+        try:
+            await asyncio.wait_for(_pool.close(), timeout=5)
+        except asyncio.TimeoutError:
+            _pool.terminate()
 
 
 @asynccontextmanager

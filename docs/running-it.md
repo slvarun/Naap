@@ -92,14 +92,13 @@ Consequences, which are not optional:
 | `SUPABASE_URL` | `https://<ref>.supabase.co` | photos fail; `/healthz` says storage unreachable |
 | `SUPABASE_SERVICE_KEY` | the `sb_secret_...` secret key | uploads 401; `/healthz` says storage rejected the key |
 | `SUPABASE_BUCKET` | `intake` | `/healthz` says bucket not found |
-| `APP_PASSWORD` | the owner's master password and PIN-recovery path | she cannot get in |
-| `SESSION_SECRET` | signs the session cookie **and salts every PIN** | see below |
+| `APP_PASSWORD` | the owner's sign-in (12+ characters, not a word) | she cannot get in |
+| `SESSION_SECRET` | signs the session cookie | see below |
 | `SHOP_NAME`, `SHOP_CLOSING_TIME` | wording in the message she sends | cosmetic |
 
-**`SESSION_SECRET` must never change.** It is the PIN salt. Rotating it
-invalidates every staff PIN at once, silently — people simply cannot log in and
-nothing explains why. If it ever must be rotated, reset every PIN in the same
-operation.
+**`SESSION_SECRET` should not change.** Rotating it signs everyone out at
+once: the owner signs in again with the shop password and sends each person
+a new link from People.
 
 **Two traps on `DATABASE_URL`.** Supabase hands it over with a literal
 `[YOUR-PASSWORD]` placeholder. And `@` or `#` in the password must be

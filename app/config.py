@@ -4,12 +4,11 @@ Read once at import. The tests set the environment before importing the app.
 """
 import os
 
-# Owner master key: first login, and the day somebody forgets their PIN.
+# The owner's sign-in. Staff sign in with links instead (links.py).
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "change-me")
 
-# Signs the session cookie AND salts PIN hashes. Changing it logs everyone out
-# and invalidates every PIN; the owner then logs in with APP_PASSWORD and
-# resets them on the People screen.
+# Signs the session cookie. Changing it signs everyone out: the owner signs
+# in with APP_PASSWORD again, and sends each person a new link from People.
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "dev-secret")
 
 # Used in the messages she sends

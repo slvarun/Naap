@@ -47,6 +47,11 @@ MIGRATIONS = {
         "columns": [("orders", "alteration_of"), ("worker_queue", "is_alteration"),
                     ("cutting_order", "alteration_of")],
     },
+    "008_sign_in_links.sql": {
+        "tables": ["staff_links"],
+        "views": [],
+        "columns": [("staff", "phone")],
+    },
 }
 
 

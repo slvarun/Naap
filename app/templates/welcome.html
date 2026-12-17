@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block title %}Add to home screen{% endblock %}{% block header %}{% endblock %}{% block body %}
+{#- Putting the app on the home screen: the first screen after a link is used
+    (?new=1), and where the sidebar's "Add to home screen" leads. It never
+    moves on by itself: they leave with "Go to my work".
+    Chrome: its own Install prompt, one tap (install.js). Without that offer
+    (plain http, another browser): the menu steps. iPhone: added before the
+    link was used (join.html), so here it stays in Safari. -#}
+<div class="gate">
+<div class="gate-head">
+  <h1 class="shop">{{ shop_name }}</h1>
+  <p class="gate-line">{% if new %}You're in, {{ who.name.split()[0] }}.{% else %}The shop's orders, one tap from your home screen.{% endif %}</p>
+</div>
+<div class="signin join">
+  <div data-step="installed" hidden>
+    <h2>It's on your home screen</h2>
+    <p>Open <b>Orders</b> from there from now on.</p>
+  </div>
+  <div data-step="install" hidden>
+    <h2>Put it on your home screen</h2>
+    <p>Then it opens like an app, straight to your work.</p>
+    <button type="button" data-install-app hidden>Add to home screen</button>
+  </div>
+  <div data-step="menu" hidden>
+    <h2>Put it on your home screen</h2>
+    <p>Tap <b>⋮</b> at the top right of Chrome, then <b>Add to Home screen</b> or <b>Install app</b>, then <b>Add</b>.</p>
+  </div>
+  <div data-step="safari" hidden>
+    <h2>Keep it in Safari</h2>
+    {% if who.role == 'owner' %}
+    <p>Tap <b>Share</b>, then <b>Add to Home Screen</b>. The icon signs in on its own, so sign in there once with the shop password.</p>
+    {% else %}
+    <p>You're signed in here in Safari. An icon added to the home screen now would not be signed in. For one, ask the shop for a new link and follow the steps on it.</p>
+    {% endif %}
+  </div>
+  <a class="btn quiet" href="{{ home }}">Go to my work</a>
+</div>
+</div>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var N = window.Naap || {};
+    var step = function (n) { return document.querySelector('[data-step="' + n + '"]'); };
+    var show = function (n) {
+      ["installed", "install", "menu", "safari"].forEach(function (k) { step(k).hidden = k !== n; });
+    };
+    if (N.installed && N.installed()) { show("installed"); return; }
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { show("safari"); return; }
+    if (N.canInstall && N.canInstall()) show("install");
+    document.addEventListener("naap:installable", function () { show("install"); });
+    document.addEventListener("naap:installed", function () { show("installed"); });
+    document.addEventListener("naap:declined", function () { show("menu"); });
+    // Chrome makes its offer within a moment, if it will; otherwise its menu can
+    setTimeout(function () { if (step("install").hidden && step("installed").hidden) show("menu"); }, 2000);
+  });
+</script>
+{% endblock %}

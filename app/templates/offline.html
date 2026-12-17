@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2d1240">
+<title>No connection</title>
+{#- Kept by the service worker (sw.js) and shown when the phone is offline.
+    Stands alone: no stylesheet to fetch. -#}
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#2d1240;color:#efe6fb;
+    font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+  img{width:84px;height:84px;border-radius:20px;margin-bottom:18px}
+  h1{color:#f1d58a;font-size:26px;margin:0 0 8px}
+  p{margin:0 auto 22px;max-width:30ch;color:#cdbfe2}
+  button{font:inherit;font-weight:600;color:#2d1240;background:#f1d58a;border:0;border-radius:14px;padding:13px 28px}
+</style>
+</head>
+<body>
+<main>
+  <img src="/static/icons/icon.svg" alt="">
+  <h1>No connection</h1>
+  <p>The shop's orders need the internet. Check Wi-Fi or mobile data, then try again.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>

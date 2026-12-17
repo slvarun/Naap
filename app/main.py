@@ -7,9 +7,10 @@ Design rules this code follows, from the spec:
   * Nothing is ever auto-sent to a customer. She sends, from her own WhatsApp.
 
 Layout:
-  config.py   environment         auth.py     PINs, sessions, require()
+  config.py   environment         auth.py     sessions, require()
   db.py       Postgres pool       storage.py  private photo bucket
   helpers.py  phone/money/dates   web.py      templates, static, filters
+  links.py    staff sign-in links
   routes/     one module per area of the shop
 """
 from contextlib import asynccontextmanager
@@ -47,7 +48,7 @@ async def who_is_asking(request: Request, call_next):
     """Resolve the session against the database once per request, so every
     route and template sees the person's current role and status."""
     request.state.who = None
-    if not request.url.path.startswith(("/static/", "/healthz")):
+    if not request.url.path.startswith(("/static/", "/healthz", "/sw.js", "/offline", "/favicon")):
         request.state.who = await resolve_session(request)
     return await call_next(request)
 

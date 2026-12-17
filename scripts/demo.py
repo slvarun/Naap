@@ -18,11 +18,10 @@ built to be unmistakable and fully reversible:
   * if no orders at all remain afterwards, the order-number counter is reset
     so her first real order is B-1.
 
-Demo logins (name, PIN): "DEMO-Suresh" 2222 cutting master,
-"DEMO-Padma" 3333 worker, "DEMO-Razia" 4444 worker. No demo owner: the owner
-logs in with APP_PASSWORD. Anyone who knows these PINs can log in to the live
-site until `remove` runs. PINs are salted with SESSION_SECRET from .env, so
-they only work on Render if its SESSION_SECRET is the same.
+Demo staff "DEMO-Suresh" (cutting master), "DEMO-Padma" and "DEMO-Razia"
+(workers) each get a sign-in link, printed by `add` (path only: put the
+site's address in front). Each works once, on one phone, for a week. No demo
+owner: the owner signs in with APP_PASSWORD. `remove` turns the links off.
 """
 import asyncio
 import os
@@ -42,8 +41,7 @@ from scripts.localdb import read_env_file  # noqa: E402
 
 P = "DEMO-"  # the one marker remove relies on. A hyphen, not a space: the cutting
 # screen shows only the first word of a name, and "DEMO" alone tells him nothing.
-STAFF = [("Suresh", "cutting_master", "2222"), ("Padma", "worker", "3333"),
-         ("Razia", "worker", "4444")]
+STAFF = [("Suresh", "cutting_master"), ("Padma", "worker"), ("Razia", "worker")]
 
 # name, phone, garments, fabric, days until promised, status, payment,
 # advance, total, assigned to, cut?, things handed over
@@ -89,7 +87,8 @@ async def counts(c) -> dict:
 
 
 async def add(c) -> None:
-    from app.auth import hash_pin  # after SESSION_SECRET is set from .env
+    import secrets
+    from app.links import token_hash
 
     have = await counts(c)
     if have["customers"] or have["staff"]:
@@ -97,10 +96,16 @@ async def add(c) -> None:
     today, now = date.today(), datetime.now(timezone.utc)
     async with c.transaction():
         staff = {}
-        for name, role, pin in STAFF:
+        made = []
+        for name, role in STAFF:
             staff[name] = await c.fetchval(
-                "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, $3) "
-                "returning id", P + name, role, hash_pin(pin))
+                "insert into staff (name, role, pin_hash) values ($1, $2::staff_role, 'x') "
+                "returning id", P + name, role)
+            token = secrets.token_urlsafe(24)
+            await c.execute(
+                "insert into staff_links (staff_id, token_hash, token) values ($1, $2, $3)",
+                staff[name], token_hash(token), token)
+            made.append((P + name, token))
         customers = {}
         for (cname, phone, garments, fabric, days, status, payment, adv, total,
              who, cut, handed) in ORDERS:
@@ -130,6 +135,8 @@ async def add(c) -> None:
             if status != "not_done":
                 await c.execute("update orders set ready_notified_at = $2 where id = $1", oid, now)
     print(f"added {len(customers)} demo customers, {len(ORDERS)} orders, {len(STAFF)} staff")
+    for name, token in made:
+        print(f"  {name}: /join/{token}")
 
 
 async def remove(c) -> None:
@@ -143,6 +150,9 @@ async def remove(c) -> None:
         n_cust = await c.fetchval(  # measurement_slips cascade with the customer
             "with d as (delete from customers where name like $1 returning 1) "
             "select count(*) from d", P + "%")
+        # their sign-in links go first: nothing real refers to a link
+        await c.execute("delete from staff_links where staff_id in "
+                        "(select id from staff where name like $1)", P + "%")
         # demo staff still referred to by anything real: keep the row, switch it off
         kept = await c.fetch(
             """update staff s set active = false

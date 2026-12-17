@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% block title %}{{ shop_name }}{% endblock %}
+{#- An iPhone's home-screen icon must open this link (join.py). -#}
+{% block manifest %}{% if token %}<link rel="manifest" href="/join/{{ token }}/app.webmanifest">{% endif %}{% endblock %}
+{% block header %}{% endblock %}{% block body %}
+{#- A sign-in link, opened. Showing this page uses nothing up: WhatsApp
+    fetches every link for its preview. Only the button does (POST). -#}
+<div class="gate">
+<div class="gate-head">
+  <h1 class="shop">{{ shop_name }}</h1>
+  {% if token %}<p class="gate-line">Hello {{ name }}. This link signs you in to the shop's orders on this phone.</p>{% endif %}
+</div>
+
+{% if token %}
+<div class="signin join">
+  {#- Inside an app's own browser (WhatsApp's, on some phones) the sign-in
+      would stay in that app. Chrome first. Shown by the script below. -#}
+  <div data-step="inapp" hidden>
+    <h2>Open it in Chrome first</h2>
+    <p>You're looking at this inside another app. Open the link in Chrome, so the shop's orders stay on this phone.</p>
+    <a class="btn" data-chrome href="#">Open in Chrome</a>
+  </div>
+  {#- An iPhone keeps a home-screen app apart from Safari: add the icon
+      first, then use the link from inside it. -#}
+  <div data-step="iphone" hidden>
+    <h2>Put it on your home screen first</h2>
+    <ol class="steps">
+      <li>Tap <b>Share</b> <span aria-hidden="true">(the square with an arrow)</span> at the bottom of the screen.</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Orders</b> from your home screen and tap <b>Open on this phone</b> there.</li>
+    </ol>
+    <button type="button" class="quiet small" data-show-open>Use it in Safari instead</button>
+  </div>
+  <form method="post" action="/join/{{ token }}" data-step="open">
+    <p>It works once, on one phone. After this you won't need it again.</p>
+    <button type="submit">Open on this phone</button>
+  </form>
+</div>
+<p class="gate-note">Not your phone? Close this page and tell the shop.</p>
+{% else %}
+<div class="signin join">
+  <h2>This link doesn't work any more</h2>
+  <p>It has been used already, turned off, or it is more than a week old. Ask the shop to send you a new one.</p>
+</div>
+{% endif %}
+</div>
+{% if token %}
+<script>
+  (function () {
+    var ua = navigator.userAgent;
+    var android = /Android/.test(ua), ios = /iPhone|iPad|iPod/.test(ua);
+    var standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+    var inapp = (android && /; wv\)/.test(ua)) || /WhatsApp|FBAN|FBAV|Instagram/.test(ua);
+    var step = function (n) { return document.querySelector('[data-step="' + n + '"]'); };
+    if (android && inapp) {
+      step("open").hidden = true; step("inapp").hidden = false;
+      var a = document.querySelector("[data-chrome]");
+      a.href = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;end";
+    } else if (ios && !standalone) {
+      step("open").hidden = true; step("iphone").hidden = false;
+      document.querySelector("[data-show-open]").addEventListener("click", function () {
+        step("iphone").hidden = true; step("open").hidden = false;
+      });
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}
